@@ -24,3 +24,5 @@ class AgentState(TypedDict, total=False):
     answer: str | None
     stop_reason: Literal["final_answer", "max_steps"] | None
     model_used: str | None
+    # Human decisions for the current batch of tool calls: {"<call index>": approved}
+    approvals: dict[str, bool]

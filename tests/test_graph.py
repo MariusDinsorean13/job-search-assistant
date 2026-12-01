@@ -1,6 +1,7 @@
 """Tests for the v2 LangGraph agent, using the scripted fake Gemini (offline, free)."""
 
 from fastapi.testclient import TestClient
+from langgraph.checkpoint.memory import InMemorySaver
 
 from app.graph.agent import build_graph, function_calls, new_turn
 from app.graph.api import get_graph
@@ -71,7 +72,7 @@ def test_max_steps_stops_and_answers_pending_calls():
 
 def test_v2_chat_endpoint():
     fake = FakeGemini(call("add", a=1, b=2), text("3"))
-    app.dependency_overrides[get_graph] = lambda: make_graph(fake)
+    app.dependency_overrides[get_graph] = lambda: make_graph(fake, checkpointer=InMemorySaver())
     try:
         response = TestClient(app).post("/v2/chat", json={"message": "1+2?"})
     finally:
@@ -83,3 +84,4 @@ def test_v2_chat_endpoint():
     assert body["trace"][0]["tool"] == "add"
     assert body["model_used"] == "fake-model"
     assert body["usage"]["total_tokens"] == 15
+    assert body["status"] == "completed"

@@ -1,15 +1,22 @@
 """The v2 agent as a LangGraph graph.
 
-            ┌──────────┐  tool calls   ┌──────────┐
-  START ──▶ │  agent   │ ─────────────▶│  tools   │
-            │ (Gemini) │ ◀──────────── │ (run them)│
-            └──────────┘               └──────────┘
-                 │ final answer / max_steps
-                 ▼
-                END
+                         safe tool calls
+            ┌──────────┐ ─────────────────────────────▶ ┌───────────┐
+  START ──▶ │  agent   │                                │   tools   │
+            │ (Gemini) │ ◀───────────────────────────── │ (run them)│
+            └──────────┘                                └───────────┘
+              │      │ save_job / write_cover_letter          ▲
+              │      ▼                                        │
+              │   ┌──────────┐  approved or declined          │
+              │   │ approval │ ───────────────────────────────┘
+              │   │(PAUSES)  │
+              │   └──────────┘
+              ▼ final answer / max_steps
+             END
 
 Compared with app/agent/loop.py, the `for` loop and its `if` become nodes and edges.
-The LLM call and the tools themselves are the same.
+The LLM call and the tools themselves are the same. Because the graph's state is
+checkpointed, it can stop in the middle (approval) and resume in a later HTTP request.
 """
 
 import json
@@ -20,6 +27,7 @@ from typing import Any
 
 from google.genai import types
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
 
 from app.agent.loop import PREVIEW_CHARS, SYSTEM_PROMPT, execute_tool
 from app.graph.llm import GeminiCaller
@@ -27,6 +35,10 @@ from app.graph.state import AgentState
 from app.tools.registry import TOOLS, Tool
 
 log = logging.getLogger("graph")
+
+# Tools that change something (DB rows, files) need a human "yes" before they run
+NEEDS_APPROVAL = frozenset({"save_job", "write_cover_letter"})
+DECLINED = "The user declined this action. Do not retry it unless the user asks again."
 
 
 def to_json(content: types.Content) -> dict[str, Any]:
@@ -48,7 +60,12 @@ def _response_part(call: types.FunctionCall, output: dict[str, Any]) -> types.Pa
     )
 
 
-def build_graph(llm: GeminiCaller, tools: dict[str, Tool] | None = None, checkpointer=None):
+def build_graph(
+    llm: GeminiCaller,
+    tools: dict[str, Tool] | None = None,
+    checkpointer=None,
+    needs_approval: frozenset[str] = NEEDS_APPROVAL,
+):
     tools = tools if tools is not None else TOOLS
     config = types.GenerateContentConfig(
         system_instruction=SYSTEM_PROMPT.format(today=date.today().isoformat()),
@@ -116,11 +133,15 @@ def build_graph(llm: GeminiCaller, tools: dict[str, Tool] | None = None, checkpo
     def run_tools(state: AgentState) -> dict[str, Any]:
         step = state["steps"]
         trace = list(state.get("trace") or [])
+        approvals = state.get("approvals") or {}
         parts: list[types.Part] = []
-        for call in function_calls(state["contents"][-1]):
+        for i, call in enumerate(function_calls(state["contents"][-1])):
             args = dict(call.args or {})
             started = time.perf_counter()
-            output = execute_tool(call.name or "", args, tools)
+            if call.name in needs_approval and approvals.get(str(i)) is not True:
+                output = {"error": DECLINED}  # declined, or (defensively) never approved
+            else:
+                output = execute_tool(call.name or "", args, tools)
             ok = "error" not in output
             log.info("step %d: %s -> %s", step, call.name, "ok" if ok else output["error"])
             trace.append(
@@ -136,18 +157,45 @@ def build_graph(llm: GeminiCaller, tools: dict[str, Tool] | None = None, checkpo
                 }
             )
             parts.append(_response_part(call, output))
-        return {"contents": [to_json(types.Content(role="user", parts=parts))], "trace": trace}
+        return {
+            "contents": [to_json(types.Content(role="user", parts=parts))],
+            "trace": trace,
+            "approvals": {},  # decisions apply to this batch of calls only
+        }
+
+    # ---------- node: approval (human-in-the-loop) ----------
+    def approval(state: AgentState) -> dict[str, Any]:
+        """Pause before each sensitive call until a human approves or declines it.
+
+        `interrupt()` stops the graph and saves its state; the HTTP request returns
+        "needs_approval". When /approve resumes the thread, this node runs again from
+        the top and `interrupt()` returns the human's answer. With several sensitive
+        calls, it pauses once per call (earlier answers are replayed, not re-asked).
+        """
+        decisions: dict[str, bool] = {}
+        for i, call in enumerate(function_calls(state["contents"][-1])):
+            if call.name in needs_approval:
+                answer = interrupt({"tool": call.name, "args": dict(call.args or {})})
+                decisions[str(i)] = answer is True
+                log.info("approval for %s: %s", call.name, decisions[str(i)])
+        return {"approvals": decisions}
 
     # ---------- edges ----------
     def route_after_agent(state: AgentState) -> str:
-        """The conditional edge: finished -> END, otherwise run the requested tools."""
-        return END if state.get("stop_reason") else "tools"
+        """The conditional edge: done -> END; sensitive tool -> approval; else -> tools."""
+        if state.get("stop_reason"):
+            return END
+        if any(c.name in needs_approval for c in function_calls(state["contents"][-1])):
+            return "approval"
+        return "tools"
 
     graph = StateGraph(AgentState)
     graph.add_node("agent", agent)
+    graph.add_node("approval", approval)
     graph.add_node("tools", run_tools)
     graph.add_edge(START, "agent")
-    graph.add_conditional_edges("agent", route_after_agent, ["tools", END])
+    graph.add_conditional_edges("agent", route_after_agent, ["approval", "tools", END])
+    graph.add_edge("approval", "tools")
     graph.add_edge("tools", "agent")
     return graph.compile(checkpointer=checkpointer)
 
@@ -164,4 +212,5 @@ def new_turn(message: str, max_steps: int) -> dict[str, Any]:
         "answer": None,
         "stop_reason": None,
         "model_used": None,
+        "approvals": {},
     }

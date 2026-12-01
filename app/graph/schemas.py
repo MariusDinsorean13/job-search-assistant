@@ -1,6 +1,6 @@
 """Request/response models for /v2/chat."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -19,8 +19,23 @@ class V2ChatRequest(BaseModel):
     )
 
 
+class PendingAction(BaseModel):
+    """A tool call waiting for human approval."""
+
+    tool: str
+    args: dict[str, Any]
+
+
+class ApprovalRequest(BaseModel):
+    approved: bool
+
+
 class V2ChatResponse(BaseModel):
     thread_id: str = Field(description="Send this back to continue the conversation.")
+    status: Literal["completed", "needs_approval"]
+    pending_action: PendingAction | None = Field(
+        default=None, description="Set when status is needs_approval: POST .../approve next."
+    )
     answer: str | None
     stop_reason: Literal["final_answer", "max_steps"] | None
     steps: int

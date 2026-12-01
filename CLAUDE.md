@@ -37,16 +37,42 @@ built and **why**.
 - **Typed everywhere:** Pydantic models for API requests/responses and tool arguments.
 - **Git:** small, descriptive commits. **Always ask the owner before `git push`.**
 - Lint with `uv run ruff check .`; test with `uv run pytest`.
+- **Tests are offline and free by default:** Gemini and Tavily are replaced by fakes
+  (`tests/fakes.py`). Tests that hit a real API are marked `@pytest.mark.live` and only run
+  with `uv run pytest -m live`. DB tests use a throwaway schema and skip if Postgres is down.
+
+## Two versions of the agent (kept side by side on purpose)
+
+Both use the same tools (`app/tools/registry.py`) and the same `execute_tool`.
+
+| | v1 `POST /chat` | v2 `POST /v2/chat` |
+|---|---|---|
+| Code | `app/agent/loop.py` | `app/graph/` |
+| Control flow | hand-written `for` loop | LangGraph: `agent` → (`approval`) → `tools` → `agent` |
+| Gemini errors | fail the request | retry 429/503 (backoff + jitter, 3x), then `GEMINI_FALLBACK_MODEL` |
+| Memory | none (one request) | per `thread_id`, Postgres checkpointer |
+| Sensitive tools | run immediately | pause for approval: `POST /v2/chat/{thread_id}/approve` |
+
+**Do not change v1** (`app/agent/loop.py`, `POST /chat`). It is the baseline for comparison.
+
+v2 rules:
+- State stores the conversation as JSON dicts (`Content.model_dump(mode="json")`), never SDK
+  objects, so the checkpointer can always serialize it.
+- Every model tool call must be followed by a tool result in `contents` (Gemini rejects the
+  thread otherwise), including skipped calls (step limit, declined approval).
+- Tools that change data go in `NEEDS_APPROVAL` (`app/graph/agent.py`): currently
+  `save_job`, `write_cover_letter`.
 
 ## Project structure
 
 ```
 job-search-assistant/
 ├── app/
-│   ├── main.py          # FastAPI app and routes (/health, /chat ...)
+│   ├── main.py          # FastAPI app, lifespan (DB + checkpointer), /health, /chat
 │   ├── config.py        # Settings loaded from .env (pydantic-settings)
-│   ├── agent/           # Hand-written tool-calling loop + Pydantic schemas
-│   └── tools/           # One module per tool: web_search, db, files
+│   ├── agent/           # v1: hand-written tool-calling loop + Pydantic schemas
+│   ├── graph/           # v2: LangGraph graph, retries, memory, approval, /v2 routes
+│   └── tools/           # One module per tool + registry.py (the list the agents use)
 ├── db/
 │   └── init.sql         # Runs on first DB start (enables pgvector)
 ├── data/
