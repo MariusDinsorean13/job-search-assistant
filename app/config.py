@@ -16,7 +16,7 @@ class Settings(BaseSettings):
 
     # LLM — empty defaults so the app (and /health) can start before keys are set
     gemini_api_key: SecretStr = SecretStr("")
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.8-flash"
 
     # Tools
     tavily_api_key: SecretStr = SecretStr("")
