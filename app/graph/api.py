@@ -24,7 +24,8 @@ def get_graph(request: Request):
         if not settings.gemini_api_key.get_secret_value():
             raise HTTPException(status_code=503, detail="GEMINI_API_KEY is not set in .env.")
         client = genai.Client(api_key=settings.gemini_api_key.get_secret_value())
-        state.graph = build_graph(GeminiCaller(client, settings.gemini_model))
+        llm = GeminiCaller(client, settings.gemini_model, settings.gemini_fallback_model)
+        state.graph = build_graph(llm)
     return state.graph
 
 

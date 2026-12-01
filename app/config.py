@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     # LLM — empty defaults so the app (and /health) can start before keys are set
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-3.8-flash"
+    # Used by the v2 agent when the main model keeps returning 429/503
+    gemini_fallback_model: str = "gemini-3.5-flash-lite"
 
     # Tools
     tavily_api_key: SecretStr = SecretStr("")
