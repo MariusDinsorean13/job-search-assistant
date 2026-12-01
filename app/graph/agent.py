@@ -1,0 +1,167 @@
+"""The v2 agent as a LangGraph graph.
+
+            ┌──────────┐  tool calls   ┌──────────┐
+  START ──▶ │  agent   │ ─────────────▶│  tools   │
+            │ (Gemini) │ ◀──────────── │ (run them)│
+            └──────────┘               └──────────┘
+                 │ final answer / max_steps
+                 ▼
+                END
+
+Compared with app/agent/loop.py, the `for` loop and its `if` become nodes and edges.
+The LLM call and the tools themselves are the same.
+"""
+
+import json
+import logging
+import time
+from datetime import date
+from typing import Any
+
+from google.genai import types
+from langgraph.graph import END, START, StateGraph
+
+from app.agent.loop import PREVIEW_CHARS, SYSTEM_PROMPT, execute_tool
+from app.graph.llm import GeminiCaller
+from app.graph.state import AgentState
+from app.tools.registry import TOOLS, Tool
+
+log = logging.getLogger("graph")
+
+
+def to_json(content: types.Content) -> dict[str, Any]:
+    return content.model_dump(mode="json", exclude_none=True)
+
+
+def from_json(data: dict[str, Any]) -> types.Content:
+    return types.Content.model_validate(data)
+
+
+def function_calls(content: dict[str, Any]) -> list[types.FunctionCall]:
+    """The tool calls inside one (JSON) model turn."""
+    return [p.function_call for p in from_json(content).parts or [] if p.function_call]
+
+
+def _response_part(call: types.FunctionCall, output: dict[str, Any]) -> types.Part:
+    return types.Part(
+        function_response=types.FunctionResponse(id=call.id, name=call.name, response=output)
+    )
+
+
+def build_graph(llm: GeminiCaller, tools: dict[str, Tool] | None = None, checkpointer=None):
+    tools = tools if tools is not None else TOOLS
+    config = types.GenerateContentConfig(
+        system_instruction=SYSTEM_PROMPT.format(today=date.today().isoformat()),
+        tools=[types.Tool(function_declarations=[t.declaration() for t in tools.values()])],
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+    )
+
+    # ---------- node: agent ----------
+    def agent(state: AgentState) -> dict[str, Any]:
+        step = state.get("steps", 0) + 1
+        contents = [from_json(c) for c in state["contents"]]
+        response, model_used = llm.generate(contents, config)
+        log.info("step %d: %s answered", step, model_used)
+
+        usage = dict(state.get("usage") or {})
+        if meta := response.usage_metadata:
+            usage["input_tokens"] = usage.get("input_tokens", 0) + (meta.prompt_token_count or 0)
+            usage["output_tokens"] = usage.get("output_tokens", 0) + (
+                meta.candidates_token_count or 0
+            )
+            usage["total_tokens"] = usage.get("total_tokens", 0) + (meta.total_token_count or 0)
+
+        update: dict[str, Any] = {"steps": step, "usage": usage, "model_used": model_used}
+
+        if not response.candidates or response.candidates[0].content is None:
+            reason = response.candidates[0].finish_reason if response.candidates else "none"
+            answer = f"The model returned no answer (reason: {reason})."
+            # Store a placeholder model turn so the conversation stays well-formed.
+            placeholder = types.Content(role="model", parts=[types.Part(text=answer)])
+            return update | {
+                "contents": [to_json(placeholder)],
+                "answer": answer,
+                "stop_reason": "final_answer",
+            }
+
+        model_turn = response.candidates[0].content
+        calls = response.function_calls or []
+
+        if not calls:
+            return update | {
+                "contents": [to_json(model_turn)],
+                "answer": (response.text or "").strip(),
+                "stop_reason": "final_answer",
+            }
+
+        if step >= state["max_steps"]:
+            log.warning("stopped: reached max_steps=%d", state["max_steps"])
+            # Gemini requires every tool call to be followed by a tool result, even in later
+            # requests on this thread, so answer the unexecuted calls before stopping.
+            skipped = types.Content(
+                role="user",
+                parts=[_response_part(c, {"error": "Not executed: step limit reached."})
+                       for c in calls],
+            )
+            return update | {
+                "contents": [to_json(model_turn), to_json(skipped)],
+                "answer": f"I stopped after {step} steps without finishing. "
+                "Try a more specific request or raise max_steps.",
+                "stop_reason": "max_steps",
+            }
+
+        return update | {"contents": [to_json(model_turn)]}
+
+    # ---------- node: tools ----------
+    def run_tools(state: AgentState) -> dict[str, Any]:
+        step = state["steps"]
+        trace = list(state.get("trace") or [])
+        parts: list[types.Part] = []
+        for call in function_calls(state["contents"][-1]):
+            args = dict(call.args or {})
+            started = time.perf_counter()
+            output = execute_tool(call.name or "", args, tools)
+            ok = "error" not in output
+            log.info("step %d: %s -> %s", step, call.name, "ok" if ok else output["error"])
+            trace.append(
+                {
+                    "step": step,
+                    "tool": call.name or "",
+                    "args": args,
+                    "ok": ok,
+                    "result_preview": json.dumps(output, default=str, ensure_ascii=False)[
+                        :PREVIEW_CHARS
+                    ],
+                    "duration_ms": int((time.perf_counter() - started) * 1000),
+                }
+            )
+            parts.append(_response_part(call, output))
+        return {"contents": [to_json(types.Content(role="user", parts=parts))], "trace": trace}
+
+    # ---------- edges ----------
+    def route_after_agent(state: AgentState) -> str:
+        """The conditional edge: finished -> END, otherwise run the requested tools."""
+        return END if state.get("stop_reason") else "tools"
+
+    graph = StateGraph(AgentState)
+    graph.add_node("agent", agent)
+    graph.add_node("tools", run_tools)
+    graph.add_edge(START, "agent")
+    graph.add_conditional_edges("agent", route_after_agent, ["tools", END])
+    graph.add_edge("tools", "agent")
+    return graph.compile(checkpointer=checkpointer)
+
+
+def new_turn(message: str, max_steps: int) -> dict[str, Any]:
+    """Graph input for a new user message: append it and reset the per-request fields."""
+    user = types.Content(role="user", parts=[types.Part.from_text(text=message)])
+    return {
+        "contents": [to_json(user)],
+        "trace": [],
+        "usage": {},
+        "steps": 0,
+        "max_steps": max_steps,
+        "answer": None,
+        "stop_reason": None,
+        "model_used": None,
+    }

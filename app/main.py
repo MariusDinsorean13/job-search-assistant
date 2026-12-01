@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from app.agent.loop import run_agent
 from app.agent.schemas import ChatRequest, ChatResponse
 from app.config import get_settings
+from app.graph.api import router as v2_router
 from app.tools.base import ToolError
 from app.tools.db import init_db
 
@@ -36,6 +37,7 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+app.include_router(v2_router)  # POST /v2/chat — the LangGraph version of /chat
 
 
 class HealthResponse(BaseModel):
