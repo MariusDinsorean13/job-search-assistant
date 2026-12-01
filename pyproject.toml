@@ -31,3 +31,6 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Tests marked "live" call real (quota-limited) APIs; run them explicitly with `-m live`
+addopts = "-m 'not live'"
+markers = ["live: calls a real external API (uses free-tier quota)"]
