@@ -143,6 +143,8 @@ Tool choice 18/18, memory 9/9, multi-step 10/12, grounding 12/15, matching 9/12,
 **Learned from recorded postings:** a real "Junior" posting also contained "7+ years" for another job, so a junior title wins over the text.
 **Limits:** unusual wording counts as "not stated" and isn't moved down. The rule is strict: an unrelated job without stated experience (a cook) ranks above a senior Python role.
 
+**7. Cover letters use `read_cv` again** (the 3a decision, now in the code). Changed in the prompt and in the description of `search_cv`, which still called itself "cheaper than read_cv" although we measured the opposite. `token_report` keeps fixed copies of both old prompts, so the +23% result stays reproducible. **Side effect:** the full CV includes the name, which helps fix 5.
+
 ---
 
 ## Backlog / known issues (fix after the first eval report)

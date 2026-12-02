@@ -62,7 +62,7 @@ def _load_chunks(hits: list[Hit], conn: psycopg.Connection) -> list[CvChunk]:
 
 
 class SearchCvArgs(BaseModel):
-    """Find the parts of the user's CV relevant to a query. Cheaper than read_cv."""
+    """Find the parts of the user's CV about one topic. For a cover letter, use read_cv."""
 
     query: str = Field(
         min_length=2,

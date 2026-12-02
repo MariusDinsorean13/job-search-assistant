@@ -66,4 +66,4 @@ def test_no_saved_jobs_gives_an_empty_list(conn):
 def test_tools_are_registered_read_only_and_in_the_prompt():
     assert {"search_cv", "match_jobs", "read_cv"} <= TOOLS.keys()
     assert not {"search_cv", "match_jobs"} & NEEDS_APPROVAL
-    assert "call search_cv" in SYSTEM_PROMPT
+    assert "Before writing a cover letter, call read_cv" in SYSTEM_PROMPT

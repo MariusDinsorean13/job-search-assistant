@@ -2,8 +2,10 @@
 
     uv run python -m app.rag.token_report [runs]
 
-before: the step 2 prompt and tools, so the model reads the whole CV (read_cv)
-after:  today's prompt and tools, so the model searches the CV (search_cv)
+before: the step 2 prompt, without the RAG tools: the model reads the whole CV (read_cv)
+after:  the step 3a prompt, with the RAG tools: the model searches the CV (search_cv)
+
+Both prompts are fixed copies: the app itself went back to read_cv because of this result.
 
 Same model and same request for both; GitHub tools are left out. Letters are not saved.
 """
@@ -18,7 +20,6 @@ from typing import Any
 from google import genai
 from google.genai import errors
 
-from app.agent.loop import SYSTEM_PROMPT
 from app.config import get_settings
 from app.graph.agent import build_graph, new_turn
 from app.graph.llm import GeminiCaller, retry_delay
@@ -46,6 +47,26 @@ Rules:
   the problem to the user.
 - Keep final answers short and include job URLs when you mention jobs."""
 
+# The step 3a system prompt
+AFTER_PROMPT = """You are a job-search assistant for a junior software developer.
+Today is {today}.
+
+You can search the web for job postings, save jobs to a database, look up saved
+jobs, rank them by fit to the user's CV, search the CV, and write cover letters.
+
+Rules:
+- Use tools for facts. Never invent job postings, companies or URLs.
+- Only save jobs or write files when the user asks you to.
+- Before writing a cover letter, call search_cv once, with all the job's main requirements
+  in one query, and base the letter only on the experience it returns. Use read_cv only
+  when the full CV is really needed: the user asks for it, or search_cv fails or returns
+  too little.
+- To say which saved jobs fit the user, call match_jobs and explain each match with the CV
+  parts it returns. Say so when a match is weak.
+- If a tool returns an error, read it, fix your arguments and retry once, or explain
+  the problem to the user.
+- Keep final answers short and include job URLs when you mention jobs."""
+
 RAG_TOOLS = {"search_cv", "match_jobs"}
 MAX_TRIES = 4
 
@@ -56,7 +77,7 @@ def variants() -> dict[str, tuple[str, dict[str, Tool]]]:
         tools["write_cover_letter"], fn=lambda args: "Saved cover letter."
     )
     before = {name: t for name, t in tools.items() if name not in RAG_TOOLS}
-    return {"before": (BEFORE_PROMPT, before), "after": (SYSTEM_PROMPT, tools)}
+    return {"before": (BEFORE_PROMPT, before), "after": (AFTER_PROMPT, tools)}
 
 
 def measure(llm: GeminiCaller, prompt: str, tools: dict[str, Tool]) -> dict[str, Any]:
