@@ -13,6 +13,7 @@ from pypdf.errors import PdfReadError
 
 from app.config import get_settings
 from app.tools.base import ToolError
+from app.tools.signature import find_signature, name_is_in_cv
 
 CV_DIR = "private"
 LETTERS_DIR = "cover_letters"
@@ -120,12 +121,30 @@ def _write_new_file(path: Path, content: str) -> Path:
             candidate = path.with_name(f"{path.stem}_{number}{path.suffix}")
 
 
+def _check_signature(letter: str, data_dir: Path | None) -> None:
+    """Refuse a letter signed with a name that isn't in the CV (a guess, or "[Your Name]")."""
+    name = find_signature(letter)
+    if name is None:
+        return
+    try:
+        cv_text = read_cv(ReadCvArgs(), data_dir)
+    except ToolError:
+        return  # no readable CV: nothing to compare with
+    if not name_is_in_cv(name, cv_text):
+        raise ToolError(
+            f"Letter not saved: it is signed {name!r}, which is not in the user's CV. Sign with "
+            "the name from the CV (read_cv), never with a GitHub name, a guess or a placeholder."
+        )
+
+
 def write_cover_letter(args: WriteCoverLetterArgs, data_dir: Path | None = None) -> str:
     letters_dir = _data_dir(data_dir) / LETTERS_DIR
     path = resolve_in_sandbox(args.filename, letters_dir)
 
     if path.suffix.lower() not in LETTER_EXTENSIONS:
         raise ToolError("Cover letters must be saved as .md or .txt.")
+
+    _check_signature(args.content, data_dir)
 
     path.parent.mkdir(parents=True, exist_ok=True)
     saved = _write_new_file(path, args.content)

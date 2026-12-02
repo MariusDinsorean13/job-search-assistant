@@ -135,6 +135,9 @@ Tool choice 18/18, memory 9/9, multi-step 10/12, grounding 12/15, matching 9/12,
 
 **4. Unrequested and repeated saves.** In code (v2): once the user declines a tool, further calls of it for the same user message are refused without asking again; a new message resets that. In prompt and tool description: save only what the user asked to save; a cover letter is not a request to save. **Why not code for both:** deciding whether free text (Romanian or English) asks for a save needs judgement; keyword rules would block real requests. Approval stays the safety net. **Trade-off:** "save all three" one by one stops after the first "no", and the agent asks. Calls made in one batch are still asked about one by one.
 
+**5. Name from the CV only.** `write_cover_letter` finds the signature (English and Romanian closings) and refuses the letter if the name isn't in the CV; the model gets the reason and can correct it. The prompt says the same. **Why:** two eval letters were signed with a name guessed from my GitHub account, because `search_cv` didn't return the CV part with the name. **Limit:** a letter without a closing line isn't checked.
+
+
 ---
 
 ## Backlog / known issues (fix after the first eval report)
