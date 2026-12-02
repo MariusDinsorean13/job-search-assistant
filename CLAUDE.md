@@ -43,7 +43,8 @@ built and **why**.
 
 ## Two versions of the agent (kept side by side on purpose)
 
-Both use the same tools (`app/tools/registry.py`) and the same `execute_tool`.
+Both use our own tools (`app/tools/registry.py`) and the same `execute_tool`. Only v2 also
+gets GitHub tools, from an MCP server.
 
 | | v1 `POST /chat` | v2 `POST /v2/chat` |
 |---|---|---|
@@ -51,6 +52,8 @@ Both use the same tools (`app/tools/registry.py`) and the same `execute_tool`.
 | Control flow | hand-written `for` loop | LangGraph: `agent` → (`approval`) → `tools` → `agent` |
 | Gemini errors | fail the request | retry 429/503 (backoff + jitter, 3x), then `GEMINI_FALLBACK_MODEL` |
 | Memory | none (one request) | per `thread_id`, Postgres checkpointer |
+| Tools | own tools | own tools + GitHub MCP tools (`github__*`) |
+| System prompt | `SYSTEM_PROMPT` in `loop.py` | `app/graph/prompt.py`: v1's prompt + GitHub rules |
 | Sensitive tools | run immediately | pause for approval: `POST /v2/chat/{thread_id}/approve` |
 
 **Do not change v1** (`app/agent/loop.py`, `POST /chat`). It is the baseline for comparison.
@@ -63,6 +66,52 @@ v2 rules:
 - Tools that change data go in `NEEDS_APPROVAL` (`app/graph/agent.py`): currently
   `save_job`, `write_cover_letter`.
 
+## Architecture (v2)
+
+```
+HTTP -> FastAPI /v2/chat (worker thread) -> LangGraph
+          agent node    -> Gemini API
+          approval node -> pauses for a human
+          tools node    -> own tools -> Tavily, Postgres, data/
+                        -> McpTool -> McpClient (sync/async bridge)
+                             -> stdio -> Docker: github-mcp-server -> GitHub API
+```
+
+- The FastAPI lifespan starts the GitHub MCP server once and stops it on shutdown.
+- One background asyncio task owns the MCP session (the SDK must open and close it in the same
+  task). Sync graph nodes call it with `asyncio.run_coroutine_threadsafe`. Routes that run the
+  graph must therefore stay plain `def`: calling `McpClient.call_tool` on the event loop
+  thread would block the loop until it times out.
+- No token, or Docker not running: the app starts without GitHub tools and logs a warning.
+  `/health` shows `github_tools: <count loaded at startup>`.
+- There is no automatic reconnect. If the server dies later, calls return `{"error": ...}`
+  until the app restarts, and `/health` still shows the startup count.
+
+## Own tools vs MCP tools
+
+| | Own tools | MCP tools |
+|---|---|---|
+| Code | `app/tools/*.py` | someone else's server; we write only the adapter in `app/mcp/` |
+| Schema | Pydantic args model | JSON schema sent by the server (`x-*` keys stripped) |
+| Validation | Pydantic, before running | by the server |
+| Name | `save_job` | `github__<tool>` |
+| Runs | in our process | in a Docker container, over stdio |
+| Available to | v1 and v2 | v2 only |
+| Needs approval | if listed in `NEEDS_APPROVAL` | automatically, unless annotated `readOnlyHint=true` |
+
+`McpTool` subclasses `Tool`, so the graph and `execute_tool` treat both kinds the same.
+
+MCP rules:
+- Expose only what is in `ALLOWED_TOOLS` (`app/mcp/tools.py`): each declaration costs tokens
+  on every LLM call.
+- Timeouts, `isError` results and crashes become `ToolError`; results are cut at
+  `MAX_RESULT_CHARS`.
+- Repository contents are untrusted input (prompt injection). Writes always need approval.
+- The agent can read whatever the token can read, so use a token limited to public repos.
+- Tests use `tests/fake_mcp.py`: no Docker, no token.
+- First-time setup: `docker pull ghcr.io/github/github-mcp-server` (a first start that also
+  has to download the image can exceed the 30s startup timeout).
+
 ## Project structure
 
 ```
@@ -72,6 +121,7 @@ job-search-assistant/
 │   ├── config.py        # Settings loaded from .env (pydantic-settings)
 │   ├── agent/           # v1: hand-written tool-calling loop + Pydantic schemas
 │   ├── graph/           # v2: LangGraph graph, retries, memory, approval, /v2 routes
+│   ├── mcp/             # MCP client (GitHub server) and MCP tool -> Tool adapter
 │   └── tools/           # One module per tool + registry.py (the list the agents use)
 ├── db/
 │   └── init.sql         # Runs on first DB start (enables pgvector)

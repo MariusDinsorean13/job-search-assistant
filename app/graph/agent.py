@@ -22,15 +22,15 @@ checkpointed, it can stop in the middle (approval) and resume in a later HTTP re
 import json
 import logging
 import time
-from datetime import date
 from typing import Any
 
 from google.genai import types
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-from app.agent.loop import PREVIEW_CHARS, SYSTEM_PROMPT, execute_tool
+from app.agent.loop import PREVIEW_CHARS, execute_tool
 from app.graph.llm import GeminiCaller
+from app.graph.prompt import build_system_prompt
 from app.graph.state import AgentState
 from app.mcp.tools import McpTool
 from app.tools.registry import TOOLS, Tool
@@ -74,7 +74,7 @@ def build_graph(
         name for name, t in tools.items() if isinstance(t, McpTool) and not t.read_only
     }
     config = types.GenerateContentConfig(
-        system_instruction=SYSTEM_PROMPT.format(today=date.today().isoformat()),
+        system_instruction=build_system_prompt(tools),
         tools=[types.Tool(function_declarations=[t.declaration() for t in tools.values()])],
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
     )
