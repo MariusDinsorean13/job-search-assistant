@@ -13,7 +13,7 @@ from typing import Any
 from google.genai import types
 from pydantic import BaseModel
 
-from app.tools import db, files, web_search
+from app.tools import cv_match, db, files, web_search
 
 
 @dataclass(frozen=True)
@@ -40,6 +40,8 @@ TOOLS: dict[str, Tool] = {
         Tool("search_jobs", web_search.SearchJobsArgs, web_search.search_jobs),
         Tool("save_job", db.SaveJobArgs, db.save_job),
         Tool("query_jobs", db.QueryJobsArgs, db.query_jobs),
+        Tool("match_jobs", cv_match.MatchJobsArgs, cv_match.match_jobs),
+        Tool("search_cv", cv_match.SearchCvArgs, cv_match.search_cv),
         Tool("read_cv", files.ReadCvArgs, files.read_cv),
         Tool("write_cover_letter", files.WriteCoverLetterArgs, files.write_cover_letter),
     ]
