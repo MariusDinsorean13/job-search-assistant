@@ -32,6 +32,7 @@ from langgraph.types import interrupt
 from app.agent.loop import PREVIEW_CHARS, SYSTEM_PROMPT, execute_tool
 from app.graph.llm import GeminiCaller
 from app.graph.state import AgentState
+from app.mcp.tools import McpTool
 from app.tools.registry import TOOLS, Tool
 
 log = logging.getLogger("graph")
@@ -67,6 +68,11 @@ def build_graph(
     needs_approval: frozenset[str] = NEEDS_APPROVAL,
 ):
     tools = tools if tools is not None else TOOLS
+    # Safety net: an MCP tool runs without approval only if its server declares it read-only.
+    # (The GitHub server runs in read-only mode, so normally this adds nothing.)
+    needs_approval = needs_approval | {
+        name for name, t in tools.items() if isinstance(t, McpTool) and not t.read_only
+    }
     config = types.GenerateContentConfig(
         system_instruction=SYSTEM_PROMPT.format(today=date.today().isoformat()),
         tools=[types.Tool(function_declarations=[t.declaration() for t in tools.values()])],
