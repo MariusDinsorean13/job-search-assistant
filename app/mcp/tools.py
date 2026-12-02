@@ -14,6 +14,7 @@ from mcp import types
 from pydantic import RootModel
 
 from app.mcp.client import McpClient
+from app.tools.base import ToolError
 from app.tools.registry import Tool
 
 log = logging.getLogger("mcp_tools")
@@ -23,6 +24,9 @@ PREFIX = "github__"
 # Every declared tool costs prompt tokens on every LLM call, so expose only what we need.
 # `search_repositories` with "user:<name>" is how you list someone's repos.
 ALLOWED_TOOLS = frozenset({"get_me", "search_repositories", "get_file_contents"})
+
+# Results stay in the conversation and are resent on every later step (~2,000 tokens)
+MAX_RESULT_CHARS = 8_000
 
 
 class McpArgs(RootModel[dict[str, Any]]):
@@ -71,9 +75,27 @@ def _result_text(result: types.CallToolResult) -> str:
     return "\n".join(texts)
 
 
+def _truncate(text: str) -> str:
+    if len(text) <= MAX_RESULT_CHARS:
+        return text
+    return text[:MAX_RESULT_CHARS] + f"\n[...truncated, {len(text)} characters in total]"
+
+
 def _make_tool(client: McpClient, tool: types.Tool) -> McpTool:
     def run(args: McpArgs) -> str:
-        return _result_text(client.call_tool(tool.name, args.root))
+        """Every failure becomes a ToolError, which execute_tool turns into {"error": ...}."""
+        try:
+            result = client.call_tool(tool.name, args.root)
+        except TimeoutError as e:
+            raise ToolError(f"GitHub did not answer within {client.call_timeout:g}s.") from e
+        except Exception as e:  # server crashed, connection closed, protocol error
+            log.warning("MCP call %s failed: %r", tool.name, e)
+            raise ToolError(f"GitHub tools are unavailable: {type(e).__name__}: {e}") from e
+
+        text = _truncate(_result_text(result))
+        if result.is_error:
+            raise ToolError(text or "GitHub returned an error without details.")
+        return text
 
     return McpTool(
         name=PREFIX + tool.name,

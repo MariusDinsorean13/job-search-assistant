@@ -22,6 +22,7 @@ from app.config import get_settings
 from app.graph.agent import build_graph, new_turn
 from app.graph.llm import GeminiCaller
 from app.graph.schemas import ApprovalRequest, PendingAction, V2ChatRequest, V2ChatResponse
+from app.tools.registry import TOOLS
 
 router = APIRouter(prefix="/v2", tags=["v2 (LangGraph)"])
 
@@ -37,7 +38,9 @@ def get_graph(request: Request) -> CompiledStateGraph:
         llm = GeminiCaller(client, settings.gemini_model, settings.gemini_fallback_model)
         # Set by the app's lifespan (Postgres); in-memory if the app started without it
         checkpointer = getattr(state, "checkpointer", None) or InMemorySaver()
-        state.graph = build_graph(llm, checkpointer=checkpointer)
+        # Our own tools plus whatever the GitHub MCP server provided at startup (maybe none)
+        tools = TOOLS | getattr(state, "github_tools", {})
+        state.graph = build_graph(llm, tools=tools, checkpointer=checkpointer)
     return state.graph
 
 
