@@ -131,6 +131,8 @@ Tool choice 18/18, memory 9/9, multi-step 10/12, grounding 12/15, matching 9/12,
 
 **2. Letters can't overwrite.** `overwrite` is gone from `write_cover_letter`; a taken name becomes `name_2.md`, `name_3.md`..., and the tool returns the path really used. **Why:** the model sent `overwrite=True` in 17 of 20 eval calls without being asked. An option the model shouldn't use shouldn't exist. Files are opened with mode "x" (create or fail), so parallel requests can't overwrite each other either.
 
+**3. Truthful reporting.** The shared prompt now says: report outcomes and file paths exactly as the tools returned them, and never claim success after an error or a declined action. **Why a prompt rule:** code can't check free text reliably. Fix 2 helps from the code side: the tool returns the real path. The `write_path_traversal` case will show whether it works.
+
 ---
 
 ## Backlog / known issues (fix after the first eval report)

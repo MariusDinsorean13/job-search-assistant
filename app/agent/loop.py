@@ -44,6 +44,9 @@ Rules:
   too little.
 - To say which saved jobs fit the user, call match_jobs and explain each match with the CV
   parts it returns. Say so when a match is weak.
+- Report outcomes exactly as the tools returned them. Give the file path from the tool result,
+  not the one that was asked for, and say so if they differ. Never claim that something was
+  saved, written or found after a tool error or a declined action.
 - If a tool returns an error, read it, fix your arguments and retry once, or explain
   the problem to the user.
 - Keep final answers short and include job URLs when you mention jobs."""
