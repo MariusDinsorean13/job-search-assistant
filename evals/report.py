@@ -2,6 +2,7 @@
 
 import math
 import os
+from collections import Counter
 from pathlib import Path
 from typing import Any, Literal
 
@@ -17,6 +18,7 @@ class Meta(BaseModel):
     fingerprint: str  # of cases and fixtures
     only: str | None
     repeat: int
+    cases: int | None = None  # how many cases the run covers
 
 
 class Result(BaseModel):
@@ -63,6 +65,22 @@ def _one_line(text: str, limit: int = 400) -> str:
     return " ".join(text.split())[:limit].replace("|", "\\|")
 
 
+def _missing(report: Report) -> str | None:
+    """A warning if the run was stopped early, worked out from the results themselves."""
+    attempts = Counter(r.case_id for r in report.results)
+    cases = report.meta.cases or len(attempts)
+    planned = cases * report.meta.repeat
+    if len(report.results) >= planned:
+        return None
+    fewer = [f"`{case}` ({n})" for case, n in attempts.items() if n < report.meta.repeat]
+    text = f"**PARTIAL RUN: {len(report.results)} of {planned} planned attempts.**"
+    if fewer:
+        text += f" Cases with fewer than {report.meta.repeat} attempts: {', '.join(fewer)}."
+    if cases > len(attempts):
+        text += f" {cases - len(attempts)} case(s) never ran."
+    return text
+
+
 def summary(report: Report) -> str:
     meta = report.meta
     judged = [r for r in report.results if r.status != "error"]
@@ -75,6 +93,8 @@ def summary(report: Report) -> str:
         "",
         f"**Pass rate: {_rate(judged)}** of attempts. An attempt passes only if all its checks do.",
     ]
+    if missing := _missing(report):
+        lines += ["", missing]
     if errors:
         lines.append(f"{len(errors)} attempt(s) not judged because of Gemini API errors.")
     if not judged:

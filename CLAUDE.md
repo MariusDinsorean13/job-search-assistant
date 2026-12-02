@@ -36,6 +36,10 @@ built and **why**.
 - **SQL safety:** parameterized queries only; never format user or LLM text into SQL.
 - **Typed everywhere:** Pydantic models for API requests/responses and tool arguments.
 - **Git:** small, descriptive commits. **Always ask the owner before `git push`.**
+- **Project log:** after each step, add a short entry to `docs/PROJECT_LOG.md`, in the style already
+  there (built, why, measured, learned): a section after the last finished step, before "Backlog".
+  Also refresh "Current status", and the backlog and interview lines if they changed. The owner
+  edits this file too: read it first, and don't rewrite older entries.
 - Lint with `uv run ruff check .`; test with `uv run pytest`.
 - **Tests are offline and free by default:** Gemini and Tavily are replaced by fakes
   (`tests/fakes.py`). Tests that hit a real API are marked `@pytest.mark.live` and only run

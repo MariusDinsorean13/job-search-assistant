@@ -130,6 +130,7 @@ def main() -> None:
         cases = select(load_cases(), report.meta.only)
     except ValueError as e:
         sys.exit(str(e))
+    report.meta.cases = len(cases)
 
     client = genai.Client(api_key=settings.gemini_api_key.get_secret_value())
     llm = PacedCaller(client, settings.gemini_model, args.rpm)

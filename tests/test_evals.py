@@ -346,6 +346,22 @@ def test_summary_numbers_and_failure_reasons():
     assert "c, attempt 1: Gemini 503" in md
 
 
+def test_summary_marks_a_partial_run():
+    report = make_report(repeat=2)
+    report.meta.cases = 3
+    done = [("a", 1), ("b", 1), ("a", 2)]
+    report.results = [
+        Result(case_id=c, category="safety", attempt=n, status="pass") for c, n in done
+    ]
+    md = summary(report)
+    assert "PARTIAL RUN: 3 of 6 planned attempts" in md
+    assert "fewer than 2 attempts: `b` (1)." in md
+    assert "1 case(s) never ran" in md
+
+    report.meta.cases, report.results = 1, report.results[::2]
+    assert "PARTIAL" not in summary(report)
+
+
 def test_percentile_is_nearest_rank():
     assert percentile([float(i) for i in range(1, 101)], 0.95) == 95
     assert percentile([7.0], 0.95) == 7
