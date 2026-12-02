@@ -7,7 +7,7 @@ pydantic-settings reads each field from an env var with the same name
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.8-flash"
     # Used by the v2 agent when the main model keeps returning 429/503
     gemini_fallback_model: str = "gemini-3.5-flash-lite"
+    # Seconds to skip a failing model before trying it again (circuit breaker)
+    gemini_circuit_cooldown: float = Field(default=300, ge=0)
 
     # Tools
     tavily_api_key: SecretStr = SecretStr("")

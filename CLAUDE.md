@@ -50,7 +50,7 @@ gets GitHub tools, from an MCP server.
 |---|---|---|
 | Code | `app/agent/loop.py` | `app/graph/` |
 | Control flow | hand-written `for` loop | LangGraph: `agent` → (`approval`) → `tools` → `agent` |
-| Gemini errors | fail the request | retry 429/503 (backoff + jitter, 3x), then `GEMINI_FALLBACK_MODEL` |
+| Gemini errors | fail the request | 503: retry 3x (backoff + jitter); 429: no retry; then `GEMINI_FALLBACK_MODEL` |
 | Memory | none (one request) | per `thread_id`, Postgres checkpointer |
 | Tools | own tools | own tools + GitHub MCP tools (`github__*`) |
 | System prompt | `SYSTEM_PROMPT` in `loop.py` | `app/graph/prompt.py`: v1's prompt + GitHub rules |
@@ -59,6 +59,9 @@ gets GitHub tools, from an MCP server.
 **Do not change v1** (`app/agent/loop.py`, `POST /chat`). It is the baseline for comparison.
 
 v2 rules:
+- Each Gemini model has a circuit breaker (`app/graph/circuit.py`, in memory): after a 429 or
+  three 503s it is skipped for `GEMINI_CIRCUIT_COOLDOWN` seconds (or the delay a 429 asks
+  for), then one trial call decides. The last model in the chain is never skipped.
 - State stores the conversation as JSON dicts (`Content.model_dump(mode="json")`), never SDK
   objects, so the checkpointer can always serialize it.
 - Every model tool call must be followed by a tool result in `contents` (Gemini rejects the

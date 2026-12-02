@@ -35,7 +35,7 @@ def make(fake: FakeGemini, fallback: str | None = "lite", rand: float = 0.5):
 
 
 def test_retries_then_succeeds_on_primary():
-    fake = FakeGemini(overloaded(), rate_limited(), text("ok"))
+    fake = FakeGemini(overloaded(), overloaded(), text("ok"))
     caller, waits = make(fake)
     response, model = caller.generate([], CONFIG)
 

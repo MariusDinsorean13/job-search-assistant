@@ -35,7 +35,12 @@ def get_graph(request: Request) -> CompiledStateGraph:
         if not settings.gemini_api_key.get_secret_value():
             raise HTTPException(status_code=503, detail="GEMINI_API_KEY is not set in .env.")
         client = genai.Client(api_key=settings.gemini_api_key.get_secret_value())
-        llm = GeminiCaller(client, settings.gemini_model, settings.gemini_fallback_model)
+        llm = GeminiCaller(
+            client,
+            settings.gemini_model,
+            settings.gemini_fallback_model,
+            cooldown=settings.gemini_circuit_cooldown,
+        )
         # Set by the app's lifespan (Postgres); in-memory if the app started without it
         checkpointer = getattr(state, "checkpointer", None) or InMemorySaver()
         # Our own tools plus whatever the GitHub MCP server provided at startup (maybe none)
