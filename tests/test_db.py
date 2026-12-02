@@ -1,42 +1,11 @@
 """Integration tests against the real Postgres from docker-compose.
 
 Each test runs in its own throwaway schema, so your real `jobs` table is untouched.
-If Postgres isn't running, these tests are skipped (start it with `docker compose up -d`).
+The fixtures are in conftest.py. If Postgres isn't running, these tests are skipped
+(start it with `docker compose up -d`).
 """
 
-import uuid
-from collections.abc import Iterator
-
-import psycopg
-import pytest
-
-from app.config import get_settings
-from app.tools.db import QueryJobsArgs, SaveJobArgs, init_db, query_jobs, save_job
-
-
-@pytest.fixture(scope="session")
-def db_url() -> str:
-    """Check once per test run whether Postgres is up (avoids one timeout per test)."""
-    url = get_settings().database_url
-    try:
-        psycopg.connect(url, connect_timeout=3).close()
-    except psycopg.OperationalError:
-        pytest.skip("Postgres not reachable; run `docker compose up -d`")
-    return url
-
-
-@pytest.fixture
-def conn(db_url: str) -> Iterator[psycopg.Connection]:
-    c = psycopg.connect(db_url, autocommit=True)
-    schema = f"test_{uuid.uuid4().hex[:8]}"
-    c.execute(f'CREATE SCHEMA "{schema}"')  # schema name is generated here, not user input
-    c.execute(f'SET search_path TO "{schema}"')
-    init_db(c)
-    try:
-        yield c
-    finally:
-        c.execute(f'DROP SCHEMA "{schema}" CASCADE')
-        c.close()
+from app.tools.db import QueryJobsArgs, SaveJobArgs, query_jobs, save_job
 
 
 def job(**overrides) -> SaveJobArgs:
