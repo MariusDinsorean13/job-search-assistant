@@ -15,6 +15,7 @@ from typing import Any
 
 import numpy as np
 
+from app.rag.chunking import chunk_text
 from app.tools.base import ToolError
 
 log = logging.getLogger("rag.embeddings")
@@ -52,6 +53,20 @@ def embed(texts: list[str]) -> list[list[float]]:
         log.exception("embedding failed")
         raise ToolError(f"Embedding model unavailable: {type(e).__name__}") from e
     return _normalize(vectors).tolist()
+
+
+def embed_long(text: str) -> list[float]:
+    """One vector for a text of any length: the average of its chunks' vectors.
+
+    Embedding a long job description directly would ignore everything after 128 tokens.
+    """
+    vectors = np.array(embed(chunk_text(text) or [text]))
+    return _normalize(vectors.mean(axis=0)).tolist()
+
+
+def to_pgvector(vector: list[float]) -> str:
+    """pgvector's text format; pass it as a query parameter with a ::vector cast."""
+    return "[" + ",".join(map(str, vector)) + "]"
 
 
 def _normalize(vectors: np.ndarray) -> np.ndarray:

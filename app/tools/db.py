@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from app.config import get_settings
 from app.rag.embeddings import VECTOR_SIZE
+from app.rag.jobs import embed_job
 from app.tools.base import ToolError
 
 JobStatus = Literal["new", "interested", "applied", "interviewing", "rejected", "offer"]
@@ -124,15 +125,17 @@ class SaveJobArgs(BaseModel):
 
 
 def save_job(args: SaveJobArgs, conn: psycopg.Connection | None = None) -> str:
+    embedding = embed_job(args.title, args.company, args.description)
     with connect(conn) as c:
         row = c.execute(
             """
-            INSERT INTO jobs (title, company, location, url, description, status)
-            VALUES (%(title)s, %(company)s, %(location)s, %(url)s, %(description)s, %(status)s)
+            INSERT INTO jobs (title, company, location, url, description, status, embedding)
+            VALUES (%(title)s, %(company)s, %(location)s, %(url)s, %(description)s, %(status)s,
+                    %(embedding)s::vector)
             ON CONFLICT (url) DO NOTHING
             RETURNING id
             """,
-            args.model_dump(),
+            args.model_dump() | {"embedding": embedding},
         ).fetchone()
     if row is None:
         return f"Already saved (duplicate URL): {args.url}"
