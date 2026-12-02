@@ -1,0 +1,40 @@
+successfully downloaded text file (SHA: 4a94e3d1d74a36e6a275129b81ac7cf21dd15b15)
+[project]
+name = "job-search-assistant"
+version = "0.1.0"
+description = "An AI agent that searches for jobs, tracks them in Postgres, and drafts cover letters from your CV."
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "fastapi>=0.165.0",
+    "google-genai>=3.6.1",
+    "langgraph>=1.2.25",
+    "langgraph-checkpoint-postgres>=3.2.1",
+    "psycopg-pool>=3.3.3",
+    "psycopg[binary]>=3.3.9",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "pypdf>=7.2.0",
+    "tavily-python>=0.8.5",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Tests marked "live" call real (quota-limited) APIs; run them explicitly with `-m live`
+addopts = "-m 'not live'"
+markers = ["live: calls a real external API (uses free-tier quota)"]

@@ -1,0 +1,26 @@
+Alex Example
+Timisoara, Romania | alex@mail.example
+
+Profile
+Computer science student (3rd year) looking for a first job as a junior backend developer.
+
+Skills
+Python, SQL, PostgreSQL, Flask, Git, Linux basics. Some C++ and Java from university courses.
+
+Experience
+Backend intern, Riverstone Systems (June - September 2026)
+Built REST API endpoints in Python and Flask for an inventory application, wrote SQL queries and unit tests, and worked in a team of five with code reviews.
+
+Projects
+Recipe Finder: a Flask and PostgreSQL web app with full-text search over 2,000 recipes.
+Bus Tracker: a Python script that collects public transport data and draws delays on a map.
+
+Education
+BSc Computer Science, Example University of Timisoara, 2024 - 2027
+Courses: algorithms, data structures, databases, operating systems.
+
+Languages
+Romanian (native), English (C1)
+
+Hobbies
+Chess, hiking, volunteer at a local coding club for children.

@@ -1,0 +1,29 @@
+{
+  "note": "Recorded from Tavily, 2026-12. Query: {\"query\": \"junior python developer remote site:linkedin.com OR site:builtin.com OR site:remoteworker.co OR site:remote.co OR site:stackoverflow.jobs\"}",
+  "results": [
+    {
+      "title": "Python Developer at TaskVerse — United States | LinkedIn Jobs",
+      "url": "https://www.linkedin.com/jobs/view/python-developer-at-taskverse-4496029819",
+      "content": "- [Python Developer \\[Job ID 20260707\\]](\n- Python Backend Developer\n- Python Developer\n- Python Developer\n- Python Developer\n- Python Developer\n- Software Engineer, Data Systems (Python)\n- Software Engineer (Backend)\n- Software Engineer\n- Software Engineer\n- Software Engineer-Remote\n- Backend Engineer (Mid-Level)\n- Backend Engineer\n- Software Engineer (Remote)\n- Senior Software Engineer, Python\n- Software Developer\n- Software Engineer\n- Software Engineer\n- Software Engineer, Ads [...] - Design,",
+      "score": 0.50054693
+    },
+    {
+      "title": "Python Django Developer at Talemexa — United States | LinkedIn Jobs",
+      "url": "https://www.linkedin.com/jobs/view/python-django-developer-at-talemexa-4495667040",
+      "content": "### Lead Python Engineer\n- Software Engineer II\n  \n  ### Software Engineer II\n- Senior / Staff Python Engineer - REMOTE\n  \n  ### Senior / Staff Python Engineer - REMOTE [...] - Senior Software Engineer, Python & API Integration\n  \n  ### Senior Software Engineer, Python & API Integration\n- Software Engineer\n  \n  ### Software Engineer\n- Software Engineer II\n  \n  ### Software Engineer II\n- Software Engineer\n  \n  ### Software Engineer\n- Senior Python Engineer\n  \n  ### Senior Python Engineer\n- Junior",
+      "score": 0.41555095
+    },
+    {
+      "title": "Junior Software Developer - Siham International Trading Company | Built In",
+      "url": "https://builtin.com/job/junior-software-developer/12596675",
+      "content": "- Bachelor's degree or diploma in Computer Science, Software Engineering, IT, or a related field\n- Approximately 1 year of hands-on software development or application support experience\n- Daily use of AI development tools such as GitHub Copilot, Cursor, Claude, or ChatGPT in real projects\n- Built or contributed to at least one software project using AI tools or AI APIs\n- Good knowledge of Python and SQL\n- Understanding of backend development, REST APIs, and databases [...] content.\n\n• Use AI to",
+      "score": 0.29198927
+    },
+    {
+      "title": "Junior Software Engineer, Platforms - Upwind Security | Built In",
+      "url": "https://builtin.com/job/junior-software-engineer-platforms/12597212",
+      "content": "- Develop and maintain backend services and APIs in Python and Go\n- Build web interfaces on top of those services, primarily in React\n- Build and operate data and event pipelines that move large volumes of data reliably\n- Work with relational and search-based data stores, including schema design, indexing, and query performance\n- Deploy and operate your services in the cloud, and own their reliability once they are live\n- Debug production issues across the stack and drive fixes to root cause [..",
+      "score": 0.2703839
+    }
+  ]
+}

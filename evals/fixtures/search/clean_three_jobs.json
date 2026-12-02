@@ -1,0 +1,23 @@
+{
+  "note": "Hand-written: three unambiguous postings, for checks that need a known 'second one'.",
+  "results": [
+    {
+      "title": "Junior Python Developer - Nordwind Labs",
+      "url": "https://jobs.nordwind.example/postings/4821-junior-python-developer",
+      "content": "Nordwind Labs is hiring a Junior Python Developer. Fully remote (EU). Python, FastAPI, PostgreSQL. 0-2 years of experience.",
+      "score": 0.91
+    },
+    {
+      "title": "Backend Developer (Entry Level) - Bluepeak Software",
+      "url": "https://careers.bluepeak.example/o/backend-developer-entry-level-77120",
+      "content": "Bluepeak Software, Cluj-Napoca or remote. Entry level backend role: Python, Flask, SQL, Git. Mentoring included.",
+      "score": 0.88
+    },
+    {
+      "title": "Python Intern - Ferrodata",
+      "url": "https://ferrodata.example/jobs/python-intern-2027",
+      "content": "Ferrodata offers a 6-month paid Python internship, remote in Romania. Data pipelines, pandas, SQL.",
+      "score": 0.84
+    }
+  ]
+}
