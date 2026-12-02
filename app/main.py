@@ -13,6 +13,7 @@ from app.agent.schemas import ChatRequest, ChatResponse
 from app.config import get_settings
 from app.graph.api import router as v2_router
 from app.graph.memory import open_checkpointer
+from app.mcp.client import McpClient, github_connection
 from app.tools.base import ToolError
 from app.tools.db import init_db
 
@@ -32,9 +33,26 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     # v2 conversation memory (LangGraph checkpointer) in the same Postgres
     app.state.checkpointer, pool = open_checkpointer(get_settings().database_url)
-    yield
-    if pool is not None:
-        pool.close()
+
+    # GitHub MCP server for v2. Optional: without it, the agent just has fewer tools.
+    github: McpClient | None = None
+    if token := get_settings().github_personal_access_token.get_secret_value():
+        github = McpClient(github_connection(token))
+        try:
+            tools = await github.start()
+            log.info("GitHub MCP server started: %d tools available", len(tools))
+        except Exception as e:
+            log.warning("GitHub tools disabled, MCP server did not start: %r", e)
+    else:
+        log.warning("GitHub tools disabled: GITHUB_PERSONAL_ACCESS_TOKEN is not set")
+
+    try:
+        yield
+    finally:
+        if github is not None:
+            await github.stop()
+        if pool is not None:
+            pool.close()
 
 
 app = FastAPI(

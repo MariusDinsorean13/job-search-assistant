@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     tavily_api_key: SecretStr = SecretStr("")
     database_url: str = "postgresql://jobs:jobs_dev_password@localhost:5432/jobs"
     data_dir: Path = Path("data")
+    # GitHub MCP server (v2 agent). Empty = run without GitHub tools
+    github_personal_access_token: SecretStr = SecretStr("")
 
 
 @lru_cache
