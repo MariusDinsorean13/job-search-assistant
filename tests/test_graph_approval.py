@@ -6,7 +6,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from pydantic import BaseModel
 
-from app.graph.agent import DECLINED, NEEDS_APPROVAL, build_graph, new_turn
+from app.graph.agent import ALREADY_DECLINED, DECLINED, NEEDS_APPROVAL, build_graph, new_turn
 from app.graph.api import get_graph
 from app.graph.llm import GeminiCaller
 from app.main import app
@@ -128,6 +128,41 @@ def test_two_sensitive_calls_are_asked_one_at_a_time():
         ("add", True),
         ("save_note", False),
     ]
+
+
+def test_after_a_decline_another_call_is_refused_without_asking():
+    fake = FakeGemini(call("save_note", note="a"), call("save_note", note="b"), text("What now?"))
+    graph = make(fake)
+    graph.invoke(new_turn("save the best one", 5), CFG)
+    result = graph.invoke(Command(resume=False), CFG)
+
+    assert result["answer"] == "What now?"  # no second pause
+    assert graph.get_state(CFG).interrupts == ()
+    assert ran == []
+    sent_back = fake.sent[-1][-1].parts[0].function_response.response
+    assert sent_back == {"error": ALREADY_DECLINED.format(tool="save_note")}
+
+
+def test_a_new_user_message_may_ask_again_after_a_decline():
+    fake = FakeGemini(
+        call("save_note", note="a"), text("ok"), call("save_note", note="b"), text("Saved.")
+    )
+    graph = make(fake)
+    graph.invoke(new_turn("save a", 5), CFG)
+    graph.invoke(Command(resume=False), CFG)
+    graph.invoke(new_turn("save b instead", 5), CFG)
+    assert graph.get_state(CFG).interrupts[0].value["args"] == {"note": "b"}
+    graph.invoke(Command(resume=True), CFG)
+    assert ran == ["b"]
+
+
+def test_an_approved_save_does_not_block_the_next_one():
+    fake = FakeGemini(call("save_note", note="a"), call("save_note", note="b"), text("done"))
+    graph = make(fake)
+    graph.invoke(new_turn("save both", 5), CFG)
+    graph.invoke(Command(resume=True), CFG)
+    graph.invoke(Command(resume=True), CFG)
+    assert ran == ["a", "b"]
 
 
 # ---------- HTTP level ----------

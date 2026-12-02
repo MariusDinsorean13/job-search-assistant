@@ -114,7 +114,10 @@ JOB_COLUMNS = ", ".join(Job.model_fields)  # constant: our own field names, neve
 
 
 class SaveJobArgs(BaseModel):
-    """Save a job posting to the database. Duplicate URLs are not saved twice."""
+    """Save a job posting to the user's list. Only for jobs the user explicitly asked to save,
+    never as a side step of searching or of writing a cover letter. Duplicate URLs are not
+    saved twice.
+    """
 
     title: str = Field(min_length=1, max_length=300, description="Job title.")
     url: str = Field(min_length=1, max_length=2000, description="Link to the job posting.")

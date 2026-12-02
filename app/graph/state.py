@@ -26,3 +26,5 @@ class AgentState(TypedDict, total=False):
     model_used: str | None
     # Human decisions for the current batch of tool calls: {"<call index>": approved}
     approvals: dict[str, bool]
+    # Tools the human declined since the last user message: not asked about again
+    declined: list[str]

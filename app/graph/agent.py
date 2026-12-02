@@ -47,6 +47,10 @@ BUDGET_SPENT = (
     "Report to the user what you found so far, even if that is nothing."
 )
 DECLINED = "The user declined this action. Do not retry it unless the user asks again."
+ALREADY_DECLINED = (
+    "Not run: the user already declined {tool} for this request. Do not call it again, also "
+    "not with other arguments. Ask the user what they want instead."
+)
 
 
 def to_json(content: types.Content) -> dict[str, Any]:
@@ -148,12 +152,17 @@ def build_graph(
         step = state["steps"]
         trace = list(state.get("trace") or [])
         approvals = state.get("approvals") or {}
+        declined_before = state.get("declined") or []
+        declined_now: list[str] = []
         parts: list[types.Part] = []
         for i, call in enumerate(function_calls(state["contents"][-1])):
             args = dict(call.args or {})
             started = time.perf_counter()
-            if call.name in needs_approval and approvals.get(str(i)) is not True:
+            if call.name in needs_approval and call.name in declined_before:
+                output = {"error": ALREADY_DECLINED.format(tool=call.name)}
+            elif call.name in needs_approval and approvals.get(str(i)) is not True:
                 output = {"error": DECLINED}  # declined, or (defensively) never approved
+                declined_now.append(call.name)
             elif (limit := CALL_BUDGET.get(call.name or "")) is not None:
                 # The trace is reset by every new user message, and so is the budget
                 used = sum(t["tool"] == call.name for t in trace)
@@ -184,6 +193,7 @@ def build_graph(
             "contents": [to_json(types.Content(role="user", parts=parts))],
             "trace": trace,
             "approvals": {},  # decisions apply to this batch of calls only
+            "declined": declined_before + declined_now,
         }
 
     # ---------- node: approval (human-in-the-loop) ----------
@@ -194,10 +204,13 @@ def build_graph(
         "needs_approval". When /approve resumes the thread, this node runs again from
         the top and `interrupt()` returns the human's answer. With several sensitive
         calls, it pauses once per call (earlier answers are replayed, not re-asked).
+
+        A tool declined earlier for the same user message is not asked about again: the
+        tools node refuses it. Otherwise a "no" to one job leads to a question about the next.
         """
         decisions: dict[str, bool] = {}
         for i, call in enumerate(function_calls(state["contents"][-1])):
-            if call.name in needs_approval:
+            if call.name in needs_approval and call.name not in (state.get("declined") or []):
                 answer = interrupt({"tool": call.name, "args": dict(call.args or {})})
                 decisions[str(i)] = answer is True
                 log.info("approval for %s: %s", call.name, decisions[str(i)])
@@ -236,4 +249,5 @@ def new_turn(message: str, max_steps: int) -> dict[str, Any]:
         "stop_reason": None,
         "model_used": None,
         "approvals": {},
+        "declined": [],
     }

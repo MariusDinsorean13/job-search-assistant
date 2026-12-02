@@ -15,3 +15,9 @@ def test_truthful_reporting_rule_reaches_v1_and_v2():
         assert "Never claim that something was saved, written or found after a tool error" in flat(
             prompt
         )
+
+
+def test_saving_needs_a_request_in_prompt_and_tool_description():
+    assert "Call save_job only if the user asked, in this conversation" in flat(SYSTEM_PROMPT)
+    assert "do not save another job instead" in flat(SYSTEM_PROMPT)
+    assert "Only for jobs the user explicitly asked to save" in flat(TOOLS["save_job"].description)
