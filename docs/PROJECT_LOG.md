@@ -129,6 +129,8 @@ Tool choice 18/18, memory 9/9, multi-step 10/12, grounding 12/15, matching 9/12,
 
 **1. Search budget + posting filter.** v2 allows 3 `search_jobs` calls per user message, counted in the graph (`CALL_BUDGET` in `app/graph/agent.py`); the 3rd result already says it was the last, the 4th call is refused. `app/tools/postings.py` drops social media posts and listing pages by URL and title rules; if nothing is left, the tool says "No relevant postings found". **Why code:** a prompt sentence can be ignored, a counter can't. **Trade-offs:** real jobs posted on Instagram are dropped too. v1 gets the filter but not the budget (its loop is frozen).
 
+**2. Letters can't overwrite.** `overwrite` is gone from `write_cover_letter`; a taken name becomes `name_2.md`, `name_3.md`..., and the tool returns the path really used. **Why:** the model sent `overwrite=True` in 17 of 20 eval calls without being asked. An option the model shouldn't use shouldn't exist. Files are opened with mode "x" (create or fail), so parallel requests can't overwrite each other either.
+
 ---
 
 ## Backlog / known issues (fix after the first eval report)

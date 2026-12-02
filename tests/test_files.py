@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -87,11 +88,37 @@ def test_write_cover_letter(data_dir: Path):
     assert "acme.md" in msg
 
 
-def test_write_cover_letter_refuses_overwrite_by_default(data_dir: Path):
-    args = WriteCoverLetterArgs(filename="acme.md", content="v1")
-    write_cover_letter(args, data_dir)
-    with pytest.raises(ToolError, match="already exists"):
-        write_cover_letter(args, data_dir)
+def test_existing_letters_are_never_replaced(data_dir: Path):
+    messages = [
+        # `overwrite` no longer exists; a model that still sends it must not get its way
+        write_cover_letter(
+            WriteCoverLetterArgs.model_validate(
+                {"filename": "acme.md", "content": f"v{i}", "overwrite": True}
+            ),
+            data_dir,
+        )
+        for i in (1, 2, 3)
+    ]
+    folder = data_dir / "cover_letters"
+    names = ["acme.md", "acme_2.md", "acme_3.md"]
+    assert [(folder / n).read_text(encoding="utf-8") for n in names] == ["v1", "v2", "v3"]
+    assert messages[0] == "Saved cover letter to data/cover_letters/acme.md"
+    assert "data/cover_letters/acme_2.md" in messages[1]
+    assert "acme.md already existed and was not changed" in messages[1]
+
+
+def test_parallel_letters_with_the_same_name_are_all_kept(data_dir: Path):
+    # In an existing folder: while a *new* folder is being created by another thread, Windows
+    # can make resolve() return a "\\?\\" path, which the sandbox refuses (it fails safe).
+    args = [WriteCoverLetterArgs(filename="a.md", content=str(i)) for i in range(20)]
+    with ThreadPoolExecutor(10) as pool:
+        list(pool.map(lambda a: write_cover_letter(a, data_dir), args))
+    files = list((data_dir / "cover_letters").iterdir())
+    assert {f.read_text(encoding="utf-8") for f in files} == {str(i) for i in range(20)}
+
+
+def test_overwrite_is_not_offered_to_the_model():
+    assert "overwrite" not in WriteCoverLetterArgs.model_json_schema()["properties"]
 
 
 def test_write_cover_letter_rejects_other_extensions(data_dir: Path):

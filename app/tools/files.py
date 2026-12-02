@@ -90,7 +90,11 @@ def read_cv(args: ReadCvArgs, data_dir: Path | None = None) -> str:
 
 
 class WriteCoverLetterArgs(BaseModel):
-    """Save a cover letter as a .md or .txt file in data/cover_letters."""
+    """Save a cover letter as a .md or .txt file in data/cover_letters.
+
+    Existing files are never replaced: if the name is taken, the letter is saved under a
+    new name. The result contains the path that was really used.
+    """
 
     filename: str = Field(
         description="File name, e.g. 'acme_backend_dev.md'. Must end in .md or .txt.",
@@ -98,7 +102,22 @@ class WriteCoverLetterArgs(BaseModel):
         max_length=120,
     )
     content: str = Field(description="Full text of the cover letter.", min_length=1)
-    overwrite: bool = Field(default=False, description="Replace the file if it already exists.")
+
+
+def _write_new_file(path: Path, content: str) -> Path:
+    """Write to `path`, or to name_2.md, name_3.md... if it exists. Returns the path used."""
+    candidate = path
+    number = 1
+    while True:
+        try:
+            # "x" creates the file or fails, in one step: two parallel requests can't both
+            # see "free" and then overwrite each other
+            with candidate.open("x", encoding="utf-8") as file:
+                file.write(content)
+            return candidate
+        except FileExistsError:
+            number += 1
+            candidate = path.with_name(f"{path.stem}_{number}{path.suffix}")
 
 
 def write_cover_letter(args: WriteCoverLetterArgs, data_dir: Path | None = None) -> str:
@@ -107,9 +126,11 @@ def write_cover_letter(args: WriteCoverLetterArgs, data_dir: Path | None = None)
 
     if path.suffix.lower() not in LETTER_EXTENSIONS:
         raise ToolError("Cover letters must be saved as .md or .txt.")
-    if path.exists() and not args.overwrite:
-        raise ToolError(f"{args.filename!r} already exists; choose another name or set overwrite.")
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(args.content, encoding="utf-8")
-    return f"Saved cover letter to data/{LETTERS_DIR}/{path.relative_to(letters_dir.resolve())}"
+    saved = _write_new_file(path, args.content)
+    relative = saved.relative_to(letters_dir.resolve()).as_posix()
+    message = f"Saved cover letter to data/{LETTERS_DIR}/{relative}"
+    if saved != path:
+        message += f" ({path.name} already existed and was not changed)"
+    return message
