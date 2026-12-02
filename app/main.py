@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.graph.api import router as v2_router
 from app.graph.memory import open_checkpointer
 from app.mcp.client import McpClient, github_connection
+from app.mcp.tools import load_tools
 from app.tools.base import ToolError
 from app.tools.db import init_db
 
@@ -35,12 +36,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.checkpointer, pool = open_checkpointer(get_settings().database_url)
 
     # GitHub MCP server for v2. Optional: without it, the agent just has fewer tools.
+    app.state.github_tools = {}
     github: McpClient | None = None
     if token := get_settings().github_personal_access_token.get_secret_value():
         github = McpClient(github_connection(token))
         try:
-            tools = await github.start()
-            log.info("GitHub MCP server started: %d tools available", len(tools))
+            app.state.github_tools = load_tools(github, await github.start())
         except Exception as e:
             log.warning("GitHub tools disabled, MCP server did not start: %r", e)
     else:
