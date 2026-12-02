@@ -39,6 +39,13 @@ log = logging.getLogger("graph")
 
 # Tools that change something (DB rows, files) need a human "yes" before they run
 NEEDS_APPROVAL = frozenset({"save_job", "write_cover_letter"})
+# Calls allowed per user message. Enforced here and not in the prompt: the model kept
+# searching up to 8 times when the results were useless.
+CALL_BUDGET = {"search_jobs": 3}
+BUDGET_SPENT = (
+    "Search limit reached: {limit} calls of {tool} per user message. Do not call it again. "
+    "Report to the user what you found so far, even if that is nothing."
+)
 DECLINED = "The user declined this action. Do not retry it unless the user asks again."
 
 
@@ -147,6 +154,15 @@ def build_graph(
             started = time.perf_counter()
             if call.name in needs_approval and approvals.get(str(i)) is not True:
                 output = {"error": DECLINED}  # declined, or (defensively) never approved
+            elif (limit := CALL_BUDGET.get(call.name or "")) is not None:
+                # The trace is reset by every new user message, and so is the budget
+                used = sum(t["tool"] == call.name for t in trace)
+                if used >= limit:
+                    output = {"error": BUDGET_SPENT.format(limit=limit, tool=call.name)}
+                else:
+                    output = execute_tool(call.name or "", args, tools)
+                    if used == limit - 1:  # say so now, to save the model a useless step
+                        output["note"] = BUDGET_SPENT.format(limit=limit, tool=call.name)
             else:
                 output = execute_tool(call.name or "", args, tools)
             ok = "error" not in output

@@ -8,6 +8,7 @@ from tavily import errors as tavily_errors
 
 from app.config import get_settings
 from app.tools.base import ToolError
+from app.tools.postings import is_posting
 
 MAX_SNIPPET_CHARS = 500  # results go back into the prompt; keep them short
 
@@ -56,7 +57,10 @@ def _default_client() -> SearchClient:
     return TavilyClient(api_key=key)
 
 
-def search_jobs(args: SearchJobsArgs, client: SearchClient | None = None) -> list[JobResult]:
+def search_jobs(
+    args: SearchJobsArgs, client: SearchClient | None = None
+) -> list[JobResult] | str:
+    """Job postings, or a sentence saying that there are none."""
     client = client or _default_client()
     query = f"{args.query} job opening"
     if args.location:
@@ -65,7 +69,8 @@ def search_jobs(args: SearchJobsArgs, client: SearchClient | None = None) -> lis
     try:
         response = client.search(
             query,
-            max_results=args.max_results,
+            # Ask for more than we need, because the filter below drops some. Same price.
+            max_results=args.max_results * 2,
             time_range=args.time_range,
             include_domains=args.include_domains,
             search_depth="basic",  # 1 credit; "advanced" costs 2
@@ -77,6 +82,15 @@ def search_jobs(args: SearchJobsArgs, client: SearchClient | None = None) -> lis
     except Exception as e:  # network errors, timeouts, bad requests
         raise ToolError(f"Web search failed: {type(e).__name__}: {e}") from e
 
+    found = [r for r in response.get("results", []) if r.get("url")]
+    postings = [r for r in found if is_posting(r["url"], r.get("title") or "")]
+    if not postings:
+        return (
+            f"No relevant postings found. Pages found: {len(found)}, all of them social media "
+            "posts or generic listing pages."
+            if found
+            else "No relevant postings found: the search returned nothing."
+        )
     return [
         JobResult(
             title=r.get("title") or "(untitled)",
@@ -84,6 +98,5 @@ def search_jobs(args: SearchJobsArgs, client: SearchClient | None = None) -> lis
             snippet=(r.get("content") or "")[:MAX_SNIPPET_CHARS],
             score=r.get("score"),
         )
-        for r in response.get("results", [])
-        if r.get("url")
+        for r in postings[: args.max_results]
     ]

@@ -125,6 +125,10 @@ Tool choice 18/18, memory 9/9, multi-step 10/12, grounding 12/15, matching 9/12,
 - The model sets `overwrite=True` on most letters (17 of 20 calls) without being asked.
 - The lite model also has a daily limit: about 410 eval calls plus earlier tests used it up. A full 3x run needs about 330 calls.
 
+## Step 3c — Fixing the agent (in progress; offline tests only, eval still to run)
+
+**1. Search budget + posting filter.** v2 allows 3 `search_jobs` calls per user message, counted in the graph (`CALL_BUDGET` in `app/graph/agent.py`); the 3rd result already says it was the last, the 4th call is refused. `app/tools/postings.py` drops social media posts and listing pages by URL and title rules; if nothing is left, the tool says "No relevant postings found". **Why code:** a prompt sentence can be ignored, a counter can't. **Trade-offs:** real jobs posted on Instagram are dropped too. v1 gets the filter but not the budget (its loop is frozen).
+
 ---
 
 ## Backlog / known issues (fix after the first eval report)

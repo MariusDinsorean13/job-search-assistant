@@ -40,7 +40,37 @@ def test_maps_results_to_job_models():
 
     query, kwargs = fake.calls[0]
     assert "python" in query and "Remote" in query
-    assert kwargs["max_results"] == 5
+    assert kwargs["max_results"] == 10  # twice as many, because some get filtered out
+
+
+def result(title: str, url: str) -> dict:
+    return {"title": title, "url": url, "content": "x", "score": 0.5}
+
+
+def test_non_postings_are_dropped_and_the_rest_limited():
+    fake = FakeTavily(
+        {
+            "results": [
+                result("Hiring!", "https://www.instagram.com/p/1"),
+                result("Dev A", "https://a.example/1"),
+                result("Top 20 Python Jobs", "https://b.example/2"),
+                result("Dev B", "https://a.example/3"),
+                result("Dev C", "https://a.example/4"),
+            ]
+        }
+    )
+    results = search_jobs(SearchJobsArgs(query="python", max_results=2), client=fake)
+    assert [r.title for r in results] == ["Dev A", "Dev B"]
+
+
+@pytest.mark.parametrize(
+    "hits, reason",
+    [([], "returned nothing"), ([result("Hi", "https://x.com/1")], "Pages found: 1, all of them")],
+)
+def test_nothing_relevant_gives_a_clear_message(hits, reason):
+    message = search_jobs(SearchJobsArgs(query="python"), client=FakeTavily({"results": hits}))
+    assert message.startswith("No relevant postings found")
+    assert reason in message
 
 
 def test_quota_error_becomes_tool_error():
