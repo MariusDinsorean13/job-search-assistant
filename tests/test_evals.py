@@ -1,6 +1,7 @@
 """The eval suite itself, with the fake Gemini: a wrong eval is worse than no eval."""
 
 import re
+import time
 
 import psycopg
 import pytest
@@ -12,6 +13,7 @@ from app.config import get_settings
 from evals.cases import Case, fingerprint, load_cases, select
 from evals.checks import Approval, Outcome, ToolCall, evaluate, find_urls
 from evals.harness import (
+    AttemptTimeout,
     PacedCaller,
     QuotaExhausted,
     RecordedSearch,
@@ -292,6 +294,83 @@ def test_requests_are_paced():
     assert waits[0] == pytest.approx(6, abs=0.5)
 
 
+# ---------- time budget ----------
+
+
+class SlowGemini(FakeGemini):
+    """Every call takes `seconds`; then it answers, or fails like an HTTP client timeout."""
+
+    def __init__(self, seconds: float, *replies):
+        super().__init__(*replies)
+        self.seconds = seconds
+        self.timeouts_ms: list[int] = []
+
+    def _generate(self, *, model, contents, config):
+        self.timeouts_ms.append(config.http_options.timeout)
+        time.sleep(self.seconds)
+        return super()._generate(model=model, contents=contents, config=config)
+
+
+class FakeHttpTimeout(Exception):
+    pass
+
+
+@pytest.mark.parametrize("reply", [FakeHttpTimeout(), text("too late")])
+def test_a_slow_attempt_ends_as_a_timeout(world, reply):
+    with pytest.raises(AttemptTimeout, match="no result after 0.05s"):
+        run_case(make_case(), caller(SlowGemini(0.1, reply)), world, timeout=0.05)
+
+
+def test_an_http_timeout_that_fires_early_is_not_the_agents_failure(world):
+    with pytest.raises(AttemptTimeout):
+        run_case(make_case(), caller(FakeGemini(FakeHttpTimeout())), world)
+
+
+def test_no_further_call_is_made_once_the_time_is_up(world):
+    fake = SlowGemini(0.1, call("query_jobs"), text("never asked"))
+    with pytest.raises(AttemptTimeout):
+        run_case(make_case(), caller(fake), world, timeout=0.05)
+    assert len(fake.replies) == 1
+
+
+def test_each_request_gets_the_remaining_time_but_at_least_ten_seconds():
+    fake = SlowGemini(0, text("a"), text("b"))
+    llm = caller(fake)
+    generate(llm)
+    llm.start_attempt(timeout=5)
+    generate(llm)
+    assert 119_000 <= fake.timeouts_ms[0] <= 120_000
+    assert fake.timeouts_ms[1] == 10_000
+
+
+def test_waiting_for_rate_limits_does_not_use_up_the_time():
+    llm = PacedCaller(FakeGemini(rate_limited("0s"), text("ok")), "fake", 1_000_000)
+    llm._real_sleep = lambda seconds: time.sleep(0.2)
+    llm.start_attempt(timeout=0.1)
+    _, model = generate(llm)
+    assert model == "fake"
+    assert llm.active_seconds() < 0.1
+
+
+def test_timeouts_are_recorded_not_judged_and_kept_on_resume(world, tmp_path, monkeypatch):
+    path = tmp_path / "eval.json"
+
+    def times_out(case, llm, url):
+        raise AttemptTimeout("no result after 120s")
+
+    with monkeypatch.context() as m:
+        m.setattr("evals.run.run_case", times_out)
+        assert run_all(make_report(), path, [make_case()], caller(FakeGemini()), world) is True
+    report = Report.model_validate_json(path.read_text("utf-8"))
+    assert report.results[0].status == "timeout"
+    assert "x, attempt 1: timeout: no result after 120s" in summary(report)
+    assert "**Pass rate: -**" in summary(report)
+    assert (
+        run_all(report, path, [make_case()], caller(FakeGemini()), world) is True
+    )  # nothing to do
+    assert len(report.results) == 1
+
+
 # ---------- runner and report ----------
 
 
@@ -343,7 +422,7 @@ def test_summary_numbers_and_failure_reasons():
     assert "**Pass rate: 1/2 (50%)**" in md  # the API error is not the agent's failure
     assert "| Tokens | 200 | 300 |" in md
     assert "`urls_grounded`: not in any tool result: x" in md
-    assert "c, attempt 1: Gemini 503" in md
+    assert "c, attempt 1: error: Gemini 503" in md
 
 
 def test_summary_marks_a_partial_run():

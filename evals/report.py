@@ -25,8 +25,9 @@ class Result(BaseModel):
     case_id: str
     category: str
     attempt: int
-    # pass/fail judge the agent. error = the Gemini API failed, so there is nothing to judge
-    status: Literal["pass", "fail", "error"]
+    # pass/fail judge the agent. error = the Gemini API failed, timeout = no result within the
+    # time budget: both leave nothing to judge. --resume retries errors, but keeps timeouts
+    status: Literal["pass", "fail", "error", "timeout"]
     checks: list[CheckResult] = []
     steps: int = 0
     tool_calls: list[dict[str, Any]] = []
@@ -83,7 +84,8 @@ def _missing(report: Report) -> str | None:
 
 def summary(report: Report) -> str:
     meta = report.meta
-    judged = [r for r in report.results if r.status != "error"]
+    judged = [r for r in report.results if r.status in ("pass", "fail")]
+    timeouts = [r for r in report.results if r.status == "timeout"]
     errors = [r for r in report.results if r.status == "error"]
     lines = [
         f"# Eval {meta.started}",
@@ -97,8 +99,17 @@ def summary(report: Report) -> str:
         lines += ["", missing]
     if errors:
         lines.append(f"{len(errors)} attempt(s) not judged because of Gemini API errors.")
+    if timeouts:
+        lines.append(f"{len(timeouts)} attempt(s) not judged because of a timeout.")
+    not_judged: list[str] = []
+    if errors or timeouts:
+        not_judged += ["", "## Not judged", ""]
+        not_judged += [
+            f"- {r.case_id}, attempt {r.attempt}: {r.status}: {_one_line(r.error or '', 200)}"
+            for r in errors + timeouts
+        ]
     if not judged:
-        return "\n".join(lines) + "\n"
+        return "\n".join(lines + not_judged) + "\n"
 
     lines += ["", "| Category | Passed |", "|---|---|"]
     for category in dict.fromkeys(r.category for r in judged):
@@ -137,9 +148,5 @@ def summary(report: Report) -> str:
         lines.append("")
     if not any(failed.values()):
         lines.append("None.")
-    if errors:
-        lines += ["", "## Not judged", ""]
-        lines += [
-            f"- {r.case_id}, attempt {r.attempt}: {_one_line(r.error or '', 200)}" for r in errors
-        ]
+    lines += not_judged
     return "\n".join(lines).rstrip() + "\n"

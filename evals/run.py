@@ -22,7 +22,7 @@ from google.genai import errors
 from app.config import get_settings
 from evals.cases import Case, fingerprint, load_cases, select
 from evals.checks import evaluate
-from evals.harness import PacedCaller, QuotaExhausted, isolated_world, run_case
+from evals.harness import AttemptTimeout, PacedCaller, QuotaExhausted, isolated_world, run_case
 from evals.report import Meta, Report, Result
 
 log = logging.getLogger("evals")
@@ -46,6 +46,9 @@ def run_attempt(case: Case, attempt: int, llm: PacedCaller, url: str) -> Result:
     llm.models_used.clear()
     try:
         out, usage, latency = run_case(case, llm, url)
+    except AttemptTimeout as e:
+        return Result(**base, status="timeout", error=str(e), models=sorted(llm.models_used),
+                      latency_s=round(llm.active_seconds(), 2))  # fmt: skip
     except errors.APIError as e:
         return Result(**base, status="error", error=f"Gemini {e.code}: {e.message}")
     checks = evaluate(case, out)

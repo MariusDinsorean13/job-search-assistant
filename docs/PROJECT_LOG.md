@@ -145,6 +145,8 @@ Tool choice 18/18, memory 9/9, multi-step 10/12, grounding 12/15, matching 9/12,
 
 **7. Cover letters use `read_cv` again** (the 3a decision, now in the code). Changed in the prompt and in the description of `search_cv`, which still called itself "cheaper than read_cv" although we measured the opposite. `token_report` keeps fixed copies of both old prompts, so the +23% result stays reproducible. **Side effect:** the full CV includes the name, which helps fix 5.
 
+**8. Eval timeout.** An attempt gets 120 s of active time (pacing and rate-limit waits don't count). Each Gemini request gets the remaining time as its HTTP timeout; a late attempt is recorded as `timeout`, shown separately and not counted as pass or fail. **Why not a watchdog thread:** Python can't kill a stuck thread, and an abandoned one could write into the next attempt's database. **Limit:** Gemini rejects deadlines under 10 s, so an attempt can run slightly over. The app itself still has no timeout on Gemini calls (backlog).
+
 ---
 
 ## Backlog / known issues (fix after the first eval report)

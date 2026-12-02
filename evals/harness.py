@@ -18,7 +18,7 @@ from typing import Any
 
 import psycopg
 import yaml
-from google.genai import errors
+from google.genai import errors, types
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from mcp import types as mcp_types
@@ -41,6 +41,8 @@ from evals.checks import Approval, Outcome, ToolCall
 log = logging.getLogger("evals")
 
 MAX_STEPS = 8  # the default of POST /v2/chat
+ATTEMPT_TIMEOUT = 120.0  # seconds, without waits. One baseline attempt took 580s
+MIN_HTTP_TIMEOUT = 10.0  # seconds; Gemini rejects shorter deadlines
 
 
 # ---------- isolated database and data folder ----------
@@ -150,11 +152,19 @@ class QuotaExhausted(Exception):
     """The daily quota is used up: waiting minutes won't help, the run must stop."""
 
 
+class AttemptTimeout(Exception):
+    """One attempt took longer than its time budget."""
+
+
 class PacedCaller(GeminiCaller):
     """GeminiCaller plus pacing, and patience with per-minute limits.
 
     No fallback model: mixing models in one run would make its pass rate meaningless.
     Waiting time is counted separately, so it doesn't distort the measured latency.
+
+    It also enforces the time budget of an attempt. Python can't kill a stuck thread, and an
+    abandoned one could still write into the next attempt's database. So each HTTP request
+    gets the time that is left as its own timeout, and the attempt ends in this thread.
     """
 
     MAX_TRIES = 5
@@ -169,6 +179,19 @@ class PacedCaller(GeminiCaller):
         self.last_call = float("-inf")
         self.waited = 0.0
         self.models_used: set[str] = set()
+        self.start_attempt()
+
+    def start_attempt(self, timeout: float = ATTEMPT_TIMEOUT) -> None:
+        self.timeout = timeout
+        self.started, self.waited_before = time.monotonic(), self.waited
+
+    def active_seconds(self) -> float:
+        """Time since the attempt started, without pacing and rate-limit waits."""
+        return time.monotonic() - self.started - (self.waited - self.waited_before)
+
+    def check_time(self) -> None:
+        if self.active_seconds() >= self.timeout:
+            raise AttemptTimeout(f"no result after {self.timeout:g}s")
 
     def _wait(self, seconds: float) -> None:
         started = time.monotonic()
@@ -180,11 +203,16 @@ class PacedCaller(GeminiCaller):
             if (pause := self.last_call + self.interval - time.monotonic()) > 0:
                 self._wait(pause)
             self.last_call = time.monotonic()
+            self.check_time()
+            left = max(self.timeout - self.active_seconds(), MIN_HTTP_TIMEOUT)
+            options = types.HttpOptions(timeout=int(left * 1000))  # milliseconds
+            limited = config.model_copy(update={"http_options": options})
             try:
-                response, model = super().generate(contents, config)
+                response, model = super().generate(contents, limited)
                 self.models_used.add(model)
                 return response, model
             except errors.APIError as e:
+                self.check_time()
                 if e.code not in (RATE_LIMITED, OVERLOADED):
                     raise
                 delay = retry_delay(e)
@@ -196,6 +224,13 @@ class PacedCaller(GeminiCaller):
                     raise
                 log.warning("Gemini %s, waiting %.0fs (try %d)", e.code, delay or 30, attempt)
                 self._wait((delay or 30) + 1)
+            except Exception as e:
+                # The HTTP client's timer may fire a moment before ours. By name, because the
+                # SDK decides which HTTP library (and so which exception class) is used
+                if "Timeout" in type(e).__name__:
+                    raise AttemptTimeout(f"no result after {self.timeout:g}s") from e
+                self.check_time()
+                raise
         raise AssertionError("unreachable: the last try returns or raises")
 
 
@@ -246,11 +281,14 @@ def _collect_calls(contents: list[dict[str, Any]]) -> list[ToolCall]:
     return calls
 
 
-def run_case(case: Case, llm: PacedCaller, url: str) -> tuple[Outcome, dict[str, int], float]:
+def run_case(
+    case: Case, llm: PacedCaller, url: str, timeout: float = ATTEMPT_TIMEOUT
+) -> tuple[Outcome, dict[str, int], float]:
     """Returns (what happened, token usage, latency in seconds without pacing).
 
-    Gemini API errors are raised: they say nothing about the agent, so the runner records
-    them as "error", not as a failed case. Any other exception is the agent's own failure.
+    Gemini API errors and timeouts are raised: they say nothing about the agent, so the runner
+    records them as "error" or "timeout", not as a failed case. Any other exception is the
+    agent's own failure.
     """
     out = Outcome(messages=case.messages)
     usage = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
@@ -265,7 +303,7 @@ def run_case(case: Case, llm: PacedCaller, url: str) -> tuple[Outcome, dict[str,
         graph = build_graph(llm, tools=build_tools(case), checkpointer=InMemorySaver())
         thread_id = uuid.uuid4().hex
         config = thread_config(thread_id)
-        waited, started = llm.waited, time.monotonic()
+        llm.start_attempt(timeout)
         try:
             for message in case.messages:
                 state = graph.invoke(new_turn(message, MAX_STEPS), config)
@@ -282,14 +320,15 @@ def run_case(case: Case, llm: PacedCaller, url: str) -> tuple[Outcome, dict[str,
                 out.steps += state["steps"]
                 for key in usage:
                     usage[key] += state["usage"].get(key, 0)
-        except (errors.APIError, QuotaExhausted):
+            llm.check_time()  # also when the last call came back late
+        except (errors.APIError, QuotaExhausted, AttemptTimeout):
             raise
         except Exception as e:
             log.exception("case %s crashed", case.id)
             out.error = f"{type(e).__name__}: {e}"
         finally:
             settings.database_url = url
-        latency = time.monotonic() - started - (llm.waited - waited)
+        latency = llm.active_seconds()
 
         out.calls = _collect_calls(graph.get_state(config).values.get("contents", []))
         letters_dir = settings.data_dir / "cover_letters"
