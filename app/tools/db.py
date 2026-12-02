@@ -16,6 +16,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
+from app.rag.embeddings import VECTOR_SIZE
 from app.tools.base import ToolError
 
 JobStatus = Literal["new", "interested", "applied", "interviewing", "rejected", "offer"]
@@ -31,6 +32,37 @@ CREATE TABLE IF NOT EXISTS jobs (
     status      TEXT NOT NULL DEFAULT 'new'
                 CHECK (status IN ('new','interested','applied','interviewing','rejected','offer')),
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"""
+
+# Step 3 (RAG). Every statement is idempotent: this runs on each startup, on new and old
+# databases alike.
+#  - `embedding` is NULL until a job is embedded (older rows, or the model was unavailable).
+#  - `search_text` is GENERATED: Postgres keeps it in sync with the other columns by itself.
+#    'simple' = no stemming, because posts may be Romanian or English. Title words weigh more
+#    ('A'). "/" becomes a space, or Postgres would read "FastAPI/Postgres" as one file path.
+#  - HNSW is an approximate nearest-neighbour index for vectors; GIN is the index for full text.
+#  - cv_chunks has no such indexes: a CV is a few dozen rows, and scanning them is exact and fast.
+RAG_SCHEMA_SQL = f"""
+CREATE EXTENSION IF NOT EXISTS vector;
+
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS embedding vector({VECTOR_SIZE});
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS search_text tsvector GENERATED ALWAYS AS (
+    setweight(to_tsvector('simple', replace(title, '/', ' ')), 'A') ||
+    to_tsvector('simple', replace(
+        coalesce(company, '') || ' ' || coalesce(location, '') || ' ' || coalesce(description, ''),
+        '/', ' '))
+) STORED;
+CREATE INDEX IF NOT EXISTS jobs_embedding_idx ON jobs USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX IF NOT EXISTS jobs_search_text_idx ON jobs USING gin (search_text);
+
+CREATE TABLE IF NOT EXISTS cv_chunks (
+    id          SERIAL PRIMARY KEY,
+    content     TEXT NOT NULL,
+    embedding   vector({VECTOR_SIZE}) NOT NULL,
+    search_text tsvector GENERATED ALWAYS AS (
+        to_tsvector('simple', replace(content, '/', ' '))
+    ) STORED
 );
 """
 
@@ -52,9 +84,10 @@ def connect(conn: psycopg.Connection | None = None) -> Iterator[psycopg.Connecti
 
 
 def init_db(conn: psycopg.Connection | None = None) -> None:
-    """Create the jobs table if it doesn't exist (safe to run many times)."""
+    """Create or upgrade our tables (safe to run many times)."""
     with connect(conn) as c:
         c.execute(SCHEMA_SQL)
+        c.execute(RAG_SCHEMA_SQL)
 
 
 # ---------- models ----------
@@ -71,6 +104,9 @@ class Job(BaseModel):
     description: str | None
     status: JobStatus
     created_at: datetime
+
+
+JOB_COLUMNS = ", ".join(Job.model_fields)  # constant: our own field names, never user input
 
 
 # ---------- save_job ----------
@@ -143,7 +179,7 @@ def query_jobs(args: QueryJobsArgs, conn: psycopg.Connection | None = None) -> l
         where.append("status = %(status)s")
         params["status"] = args.status
 
-    sql = "SELECT * FROM jobs"
+    sql = f"SELECT {JOB_COLUMNS} FROM jobs"
     if where:
         sql += " WHERE " + " AND ".join(where)
     sql += " ORDER BY created_at DESC, id DESC LIMIT %(limit)s"
