@@ -73,6 +73,22 @@ v2 rules:
   thread otherwise), including skipped calls (step limit, declined approval).
 - Tools that change data go in `NEEDS_APPROVAL` (`app/graph/agent.py`): currently
   `save_job`, `write_cover_letter`.
+- A tool the user declined is refused without asking again until the next user message
+  (`declined` in the state).
+- Calls per user message are limited in code, not in the prompt: `CALL_BUDGET`
+  (`search_jobs`: 3).
+
+## Guarantees in code (step 3c)
+
+Prefer code over prompt rules: the model can ignore a sentence, not a check.
+
+- `search_jobs` drops social media posts and listing pages (`app/tools/postings.py`). If nothing
+  is left it returns a "No relevant postings found" sentence instead of a list.
+- `write_cover_letter` never overwrites (`name_2.md`) and returns the path really used. It refuses
+  a letter signed with a name that isn't in the CV (`app/tools/signature.py`).
+- `match_jobs` puts jobs that need much more experience than `CV_YEARS_EXPERIENCE` last
+  (`app/rag/seniority.py`: a deterministic parser; free, fast, testable).
+- Only prompt rules: truthful reporting, saving only on request, letters based on `read_cv`.
 
 ## Architecture (v2)
 
@@ -155,7 +171,20 @@ gemini-3.5-flash-lite, average of 3 runs, 2026-12-02):
 **RAG does not save tokens with the current CV.** The CV is only ~430 tokens as a tool result and
 `search_cv` returns ~365, while the two new tools and prompt rules add 519 tokens to every step.
 Estimated break-even for this request: a CV of about 1,150 tokens (~2.7x the current one). What
-RAG adds today is `match_jobs`, not cheaper letters.
+RAG adds today is `match_jobs`, not cheaper letters. Cover letters therefore use `read_cv`
+(step 3c); `token_report` keeps fixed copies of both old prompts.
+
+## Evals (step 3b)
+
+`uv run python -m evals.run [--only <id|category>] [--repeat N] [--resume <report.json>]`.
+Real Gemini (free daily quota: a full 3x run needs about 330 calls), recorded Tavily and GitHub,
+fictional CV, separate `<db>_eval` database.
+
+- Cases: `evals/cases.yaml`. Checks are plain code (`evals/checks.py`). Changing a case or fixture
+  changes the fingerprint: results before and after are then not comparable.
+- `--resume` refuses to continue if the code, model or cases changed. Don't commit during a run.
+- `error` (Gemini API) and `timeout` (120 s) are not judged, `fail` is the agent's fault.
+- Read the passes too: a case can pass without testing anything.
 
 ## Project structure
 
@@ -174,6 +203,9 @@ job-search-assistant/
 ├── data/
 │   ├── private/         # CV etc. (gitignored)
 │   └── cover_letters/   # Generated output (gitignored)
+├── evals/               # Eval suite for v2: cases, recorded fixtures, runner
+├── reports/             # Eval results
+├── docs/PROJECT_LOG.md  # What was built, measured and learned
 ├── tests/
 ├── docker-compose.yml   # Postgres + pgvector
 ├── pyproject.toml / uv.lock

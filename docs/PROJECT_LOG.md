@@ -9,8 +9,8 @@ Newest status at the top; full history below. Updated after each step.
 
 - **Done:** Step 1 (raw agent), Step 2a (LangGraph + memory + approval + retries), Step 2b (GitHub MCP), circuit breaker, Step 3a (hybrid RAG).
 - **Done (partial baseline):** Step 3b — evaluation suite. Baseline stopped at 88 of 99 attempts (daily Gemini quota): `reports/eval_20261202_155626.md`. 11 cases have 2 attempts instead of 3.
-- **In progress:** Step 3c — fixing the agent failures, one fix per commit, offline tests only.
-- **Next:** full 3-attempt eval on the same cases → compare before/after per case. Then Step 4 (ship).
+- **Done (not yet evaluated):** Step 3c — 8 fixes, one per commit, offline tests only.
+- **Next:** `uv run python -m evals.run --repeat 3` (after the quota reset, same cases as the baseline) → compare before/after per case. Then Step 4 (ship).
 - **GitHub:** several local commits not yet pushed (push after the eval run).
 
 ---
@@ -125,7 +125,7 @@ Tool choice 18/18, memory 9/9, multi-step 10/12, grounding 12/15, matching 9/12,
 - The model sets `overwrite=True` on most letters (17 of 20 calls) without being asked.
 - The lite model also has a daily limit: about 410 eval calls plus earlier tests used it up. A full 3x run needs about 330 calls.
 
-## Step 3c — Fixing the agent (in progress; offline tests only, eval still to run)
+## Step 3c — Fixing the agent (offline tests only, eval still to run)
 
 **1. Search budget + posting filter.** v2 allows 3 `search_jobs` calls per user message, counted in the graph (`CALL_BUDGET` in `app/graph/agent.py`); the 3rd result already says it was the last, the 4th call is refused. `app/tools/postings.py` drops social media posts and listing pages by URL and title rules; if nothing is left, the tool says "No relevant postings found". **Why code:** a prompt sentence can be ignored, a counter can't. **Trade-offs:** real jobs posted on Instagram are dropped too. v1 gets the filter but not the budget (its loop is frozen).
 
@@ -151,14 +151,12 @@ Tool choice 18/18, memory 9/9, multi-step 10/12, grounding 12/15, matching 9/12,
 
 ## Backlog / known issues (fix after the first eval report)
 
-- **Seniority:** "Senior DevOps, 8 years" scored 0.42 in `match_jobs` (real fits 0.30–0.52). Planned fix: extract `seniority` / `years_required` with structured output when saving, down-rank senior roles.
+- **Seniority:** "Senior DevOps, 8 years" scored 0.42 in `match_jobs` (real fits 0.30–0.52). Fixed in 3c, to be confirmed by the eval. (Deterministic parser instead of the planned structured output.)
 - **Garbled URL:** v2 answer showed a broken TealHQ link while the DB had the right one. Planned fix: verify every URL in the answer against tool results; model shouldn't retype URLs.
-- **Keeps searching:** no limit on repeated useless searches (see 3b).
-- **Unrequested saves and retry after a "no":** approval catches them, but the agent shouldn't ask (see 3b).
-- **`overwrite=True` by default:** an existing cover letter can be replaced; only the approval protects it.
-- **Letters still use `search_cv`:** the prompt doesn't follow the 3a decision to go back to `read_cv` yet. The 3b baseline measures the `search_cv` version.
-- **One attempt took 580 s:** cause unknown (stalled Gemini call or PC); consider a timeout on Gemini calls.
-- **Noisy web search:** results included an Instagram post and job-board listing pages. Use `include_domains`, filtering.
+- **Keeps searching:** Fixed in 3c, to be confirmed by the eval.
+- **Unrequested saves and retry after a "no":** approval catches them, but the agent shouldn't ask. Retry after a "no": fixed in code. Unrequested saves: prompt only, to be confirmed by the eval.
+- **One attempt took 580 s:** cause unknown (stalled Gemini call or PC). The eval runner now has a timeout; the app's own Gemini calls still have none.
+- **Noisy web search:** results included an Instagram post and job-board listing pages. Filter added. Fixed in 3c, to be confirmed by the eval.
 - **Cover letter never written:** one run searched 3×, then paused for approval to save a job I hadn't asked it to save. The thread is still waiting, so the letter was never written.
 - **Memory grows forever per thread:** cost rises with conversation length; consider trimming/summarizing (measure first).
 - **Deploy memory:** app uses ~670 MB with the embedding model; Render free = 512 MB. Options: smaller model, Gemini embedding API in production, or another free host. Decide in Step 4.
@@ -176,4 +174,6 @@ Dockerfile, deploy a live demo, README with architecture diagram + measured resu
 - RAG measured, not assumed (+23% on a short CV, break-even ~1,150 tokens).
 - MCP: tools discovered at runtime; allow-list keeps the prompt small; read-only by default.
 - Evals with fixtures, separate DB, repeated runs because LLM output varies.
+- "Prompt rules are requests, code is a guarantee. I moved what I could into code: the search limit, no overwriting, the name check."
+- "I chose a heuristic over an LLM call for seniority: free, instant, same answer every time, testable with a table of examples."
 - "My first eval said 94%. I read the passes, found two that tested nothing, made the suite stricter and repeated it: 86%. I trust the second number."
