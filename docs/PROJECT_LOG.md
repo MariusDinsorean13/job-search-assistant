@@ -138,6 +138,11 @@ Tool choice 18/18, memory 9/9, multi-step 10/12, grounding 12/15, matching 9/12,
 **5. Name from the CV only.** `write_cover_letter` finds the signature (English and Romanian closings) and refuses the letter if the name isn't in the CV; the model gets the reason and can correct it. The prompt says the same. **Why:** two eval letters were signed with a name guessed from my GitHub account, because `search_cv` didn't return the CV part with the name. **Limit:** a letter without a closing line isn't checked.
 
 
+**6. Seniority without an LLM call.** `app/rag/seniority.py` reads the level from the title (senior, lead, principal, staff engineer; junior, intern...) and "N+ years" from the text, in English and Romanian. Stored on save (`seniority`, `years_required`; older jobs are filled in on first use). `match_jobs` puts jobs that ask for more than 2 years above `CV_YEARS_EXPERIENCE` (default 0) last and marks them `too_senior`.
+**Why a heuristic and not an LLM call:** free (no quota), instant, the same answer every time, testable offline with a table of examples. Postings state this in few, regular ways. An LLM would understand unusual wording, but would cost a call per saved job and could answer differently each time.
+**Learned from recorded postings:** a real "Junior" posting also contained "7+ years" for another job, so a junior title wins over the text.
+**Limits:** unusual wording counts as "not stated" and isn't moved down. The rule is strict: an unrelated job without stated experience (a cook) ranks above a senior Python role.
+
 ---
 
 ## Backlog / known issues (fix after the first eval report)

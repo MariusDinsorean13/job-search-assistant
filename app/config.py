@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     tavily_api_key: SecretStr = SecretStr("")
     database_url: str = "postgresql://jobs:jobs_dev_password@localhost:5432/jobs"
     data_dir: Path = Path("data")
+    # Your years of work experience. match_jobs ranks jobs that need much more lower
+    cv_years_experience: float = Field(default=0, ge=0)
     # GitHub MCP server (v2 agent). Empty = run without GitHub tools
     github_personal_access_token: SecretStr = SecretStr("")
 

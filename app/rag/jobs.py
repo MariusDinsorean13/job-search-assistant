@@ -5,6 +5,7 @@ import logging
 import psycopg
 
 from app.rag.embeddings import embed_long, to_pgvector
+from app.rag.seniority import parse_seniority
 from app.tools.base import ToolError
 
 log = logging.getLogger("rag.jobs")
@@ -40,3 +41,16 @@ def embed_missing_jobs(conn: psycopg.Connection) -> int:
     if rows:
         log.info("embedded %d jobs that had no embedding", len(rows))
     return len(rows)
+
+
+def parse_missing_seniority(conn: psycopg.Connection) -> None:
+    """Fill in seniority for jobs saved before it existed."""
+    rows = conn.execute(
+        "SELECT id, title, description FROM jobs WHERE seniority IS NULL"
+    ).fetchall()
+    for job_id, title, description in rows:
+        parsed = parse_seniority(title, description)
+        conn.execute(
+            "UPDATE jobs SET seniority = %s, years_required = %s WHERE id = %s",
+            [parsed.level, parsed.years_required, job_id],
+        )

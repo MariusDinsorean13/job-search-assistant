@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from app.config import get_settings
 from app.rag.embeddings import VECTOR_SIZE
 from app.rag.jobs import embed_job
+from app.rag.seniority import parse_seniority
 from app.tools.base import ToolError
 
 JobStatus = Literal["new", "interested", "applied", "interviewing", "rejected", "offer"]
@@ -54,6 +55,9 @@ ALTER TABLE jobs ADD COLUMN IF NOT EXISTS search_text tsvector GENERATED ALWAYS 
         coalesce(company, '') || ' ' || coalesce(location, '') || ' ' || coalesce(description, ''),
         '/', ' '))
 ) STORED;
+-- Parsed by app/rag/seniority.py. seniority NULL = not parsed yet
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS seniority TEXT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS years_required INTEGER;
 CREATE INDEX IF NOT EXISTS jobs_embedding_idx ON jobs USING hnsw (embedding vector_cosine_ops);
 CREATE INDEX IF NOT EXISTS jobs_search_text_idx ON jobs USING gin (search_text);
 
@@ -123,22 +127,28 @@ class SaveJobArgs(BaseModel):
     url: str = Field(min_length=1, max_length=2000, description="Link to the job posting.")
     company: str | None = Field(default=None, max_length=300)
     location: str | None = Field(default=None, max_length=300, description="City or 'Remote'.")
-    description: str | None = Field(default=None, max_length=10_000, description="Short summary.")
+    description: str | None = Field(
+        default=None,
+        max_length=10_000,
+        description="Short summary. Include the required years of experience if stated.",
+    )
     status: JobStatus = Field(default="new", description="Application status.")
 
 
 def save_job(args: SaveJobArgs, conn: psycopg.Connection | None = None) -> str:
     embedding = embed_job(args.title, args.company, args.description)
+    seniority = parse_seniority(args.title, args.description)
     with connect(conn) as c:
         row = c.execute(
             """
-            INSERT INTO jobs (title, company, location, url, description, status, embedding)
+            INSERT INTO jobs (title, company, location, url, description, status, embedding,
+                              seniority, years_required)
             VALUES (%(title)s, %(company)s, %(location)s, %(url)s, %(description)s, %(status)s,
-                    %(embedding)s::vector)
+                    %(embedding)s::vector, %(level)s, %(years_required)s)
             ON CONFLICT (url) DO NOTHING
             RETURNING id
             """,
-            args.model_dump() | {"embedding": embedding},
+            args.model_dump() | {"embedding": embedding} | seniority.model_dump(),
         ).fetchone()
     if row is None:
         return f"Already saved (duplicate URL): {args.url}"
