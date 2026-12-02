@@ -66,6 +66,7 @@ def build_graph(
     tools: dict[str, Tool] | None = None,
     checkpointer=None,
     needs_approval: frozenset[str] = NEEDS_APPROVAL,
+    system_prompt: str | None = None,  # override, used to compare prompts; has {today}
 ):
     tools = tools if tools is not None else TOOLS
     # Safety net: an MCP tool runs without approval only if its server declares it read-only.
@@ -74,7 +75,7 @@ def build_graph(
         name for name, t in tools.items() if isinstance(t, McpTool) and not t.read_only
     }
     config = types.GenerateContentConfig(
-        system_instruction=build_system_prompt(tools),
+        system_instruction=build_system_prompt(tools, system_prompt),
         tools=[types.Tool(function_declarations=[t.declaration() for t in tools.values()])],
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
     )

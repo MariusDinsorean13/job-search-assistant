@@ -56,7 +56,8 @@ gets GitHub tools, from an MCP server.
 | System prompt | `SYSTEM_PROMPT` in `loop.py` | `app/graph/prompt.py`: v1's prompt + GitHub rules |
 | Sensitive tools | run immediately | pause for approval: `POST /v2/chat/{thread_id}/approve` |
 
-**Do not change v1** (`app/agent/loop.py`, `POST /chat`). It is the baseline for comparison.
+**Do not change v1's loop** (`app/agent/loop.py`, `POST /chat`). It is the baseline for
+comparison. Its tools and `SYSTEM_PROMPT` are shared with v2, so new own tools reach both.
 
 v2 rules:
 - Each Gemini model has a circuit breaker (`app/graph/circuit.py`, in memory): after a 429 or
@@ -115,6 +116,43 @@ MCP rules:
 - First-time setup: `docker pull ghcr.io/github/github-mcp-server` (a first start that also
   has to download the image can exceed the 30s startup timeout).
 
+## RAG (step 3a)
+
+```
+save_job ──▶ embed_job ──▶ jobs.embedding          index_cv ──▶ chunk_text ──▶ cv_chunks
+                              │                                                  │
+match_jobs (CV as the query) ─┴──── hybrid_search: vector + full-text, RRF ──────┴─ search_cv
+```
+
+- **Embeddings** (`app/rag/embeddings.py`): `paraphrase-multilingual-MiniLM-L12-v2`, 384
+  dimensions (`VECTOR_SIZE`), local. It reads only 128 tokens, so use `embed_long` for text of
+  unknown length. Loaded on first use, into `.cache/fastembed` (gitignored, ~240 MB).
+- **Memory:** the process needs ~670 MB with the model loaded (measured on Windows). Render's
+  free tier has 512 MB: solve this in step 4.
+- **After changing the CV**, run `uv run python -m app.rag.index_cv`. Nothing detects a stale index.
+- **Schema:** `init_db` runs idempotent migrations on startup. `search_text` columns are generated
+  by Postgres; never write to them. Changing `VECTOR_SIZE` needs a real migration.
+- **Full text** uses the `simple` config (no stemming: Romanian and English). Stop words are
+  removed from the query in `app/rag/search.py`.
+- **Scores:** RRF only orders results of one search. Cosine similarity of a job to this CV was
+  0.30-0.52 for fitting jobs and 0.21 or less for unrelated fields (10 sample jobs). It does not
+  measure seniority.
+- **Tests** use a fake embedding model (`tests/conftest.py`); `-m live` uses the real one.
+
+Token cost of one cover-letter request (`uv run python -m app.rag.token_report 3`,
+gemini-3.5-flash-lite, average of 3 runs, 2026-12-02):
+
+| | total tokens | steps |
+|---|---|---|
+| before: `read_cv`, no RAG tools | 5,632 | 3 |
+| after, first prompt (model searched twice, once also `read_cv`) | 11,169 | 4-5 |
+| after, "call search_cv once" | 6,938 (+23%) | 3 |
+
+**RAG does not save tokens with the current CV.** The CV is only ~430 tokens as a tool result and
+`search_cv` returns ~365, while the two new tools and prompt rules add 519 tokens to every step.
+Estimated break-even for this request: a CV of about 1,150 tokens (~2.7x the current one). What
+RAG adds today is `match_jobs`, not cheaper letters.
+
 ## Project structure
 
 ```
@@ -125,6 +163,7 @@ job-search-assistant/
 │   ├── agent/           # v1: hand-written tool-calling loop + Pydantic schemas
 │   ├── graph/           # v2: LangGraph graph, retries, memory, approval, /v2 routes
 │   ├── mcp/             # MCP client (GitHub server) and MCP tool -> Tool adapter
+│   ├── rag/             # Embeddings, chunking, hybrid search, index_cv, token_report
 │   └── tools/           # One module per tool + registry.py (the list the agents use)
 ├── db/
 │   └── init.sql         # Runs on first DB start (enables pgvector)
@@ -144,6 +183,7 @@ job-search-assistant/
 uv sync                                    # install dependencies
 docker compose up -d                       # start Postgres
 uv run uvicorn app.main:app --reload       # run the API on http://127.0.0.1:8000
+uv run python -m app.rag.index_cv          # (re)index the CV after changing it
 uv run pytest                              # run tests
 uv run ruff check .                        # lint
 ```

@@ -7,6 +7,7 @@ Flow with human-in-the-loop:
                                           (it may pause again for the next action)
 """
 
+import logging
 import uuid
 from typing import Annotated, Any
 
@@ -23,6 +24,8 @@ from app.graph.agent import build_graph, new_turn
 from app.graph.llm import GeminiCaller
 from app.graph.schemas import ApprovalRequest, PendingAction, V2ChatRequest, V2ChatResponse
 from app.tools.registry import TOOLS
+
+log = logging.getLogger("graph.api")
 
 router = APIRouter(prefix="/v2", tags=["v2 (LangGraph)"])
 
@@ -71,6 +74,7 @@ def run(graph: CompiledStateGraph, thread_id: str, graph_input: Any) -> V2ChatRe
         status = 429 if e.code == 429 else 502
         raise HTTPException(status_code=status, detail=f"Gemini API error: {e.message}") from e
 
+    log.info("thread %s: %d steps, usage %s", thread_id, values["steps"], values["usage"])
     pending = pending_action(graph, thread_id)
     return V2ChatResponse(
         thread_id=thread_id,
