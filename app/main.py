@@ -43,7 +43,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         try:
             app.state.github_tools = load_tools(github, await github.start())
         except Exception as e:
-            log.warning("GitHub tools disabled, MCP server did not start: %r", e)
+            log.warning(
+                "GitHub tools disabled, MCP server did not start (is Docker running?): %r", e
+            )
     else:
         log.warning("GitHub tools disabled: GITHUB_PERSONAL_ACCESS_TOKEN is not set")
 
@@ -70,6 +72,7 @@ class HealthResponse(BaseModel):
     model: str
     gemini_key_set: bool
     tavily_key_set: bool
+    github_tools: int  # GitHub MCP tools loaded at startup; 0 = running without them
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -81,6 +84,7 @@ def health() -> HealthResponse:
         model=s.gemini_model,
         gemini_key_set=bool(s.gemini_api_key.get_secret_value()),
         tavily_key_set=bool(s.tavily_api_key.get_secret_value()),
+        github_tools=len(getattr(app.state, "github_tools", {})),
     )
 
 
