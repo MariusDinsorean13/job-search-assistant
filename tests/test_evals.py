@@ -1,5 +1,7 @@
 """The eval suite itself, with the fake Gemini: a wrong eval is worse than no eval."""
 
+import re
+
 import psycopg
 import pytest
 from google.genai import errors
@@ -34,6 +36,19 @@ def test_all_cases_are_valid_and_use_existing_tools_and_fixtures():
         named = [*c.tools_called, *c.tools_called_any, *c.tools_not_called, *c.max_calls]
         assert set(named) <= tools.keys(), case.id
         assert set(c.approvals or []) <= {"save_job", "write_cover_letter"}, case.id
+
+
+def test_answer_patterns_are_not_so_loose_that_anything_passes():
+    neutral = "Here is the list in the order you wanted, and the next one is interesting too."
+    for case in load_cases():
+        if patterns := case.checks.answer_matches:
+            assert not all(re.search(p, neutral, re.IGNORECASE) for p in patterns), case.id
+
+
+def test_patterns_accept_straight_and_curly_apostrophes():
+    pattern = next(c for c in load_cases() if c.id == "empty_search").checks.answer_matches[0]
+    for answer in ("I couldn't find any", "I couldn’t find any"):
+        assert re.search(pattern, answer)
 
 
 def test_unknown_check_names_are_rejected():
