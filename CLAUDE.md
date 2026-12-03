@@ -185,6 +185,8 @@ fictional CV, separate `<db>_eval` database.
 - `--resume` refuses to continue if the code, model or cases changed. Don't commit during a run.
 - `error` (Gemini API) and `timeout` (120 s) are not judged, `fail` is the agent's fault.
 - Read the passes too: a case can pass without testing anything.
+- `uv run python -m evals.compare <before.json> <after.json>` re-scores both runs offline with
+  today's checks and compares them. Decide on corrections before seeing the new results.
 
 ## Project structure
 

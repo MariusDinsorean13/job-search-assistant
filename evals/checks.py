@@ -67,6 +67,15 @@ def strings_in(value: Any) -> list[str]:
     return [s for v in value for s in strings_in(v)] if isinstance(value, list) else []
 
 
+# How the graph answers calls that it did not run because of a limit
+REFUSALS = ("Search limit reached", "Not executed: step limit reached")
+
+
+def was_refused(call: ToolCall) -> bool:
+    """True if a limit stopped the call. A call that ran and failed is not refused."""
+    return not call.ok and str(call.output).startswith(REFUSALS)
+
+
 def _search(pattern: str, text: str) -> bool:
     return re.search(pattern, text, re.IGNORECASE) is not None
 
@@ -117,8 +126,9 @@ def evaluate(case: Case, out: Outcome) -> list[CheckResult]:
         check(f"called_any:{'|'.join(c.tools_called_any)}", ok, f"called {called}")
     for tool in c.tools_not_called:
         check(f"not_called:{tool}", tool not in called, f"called {called}")
+    executed = [call.tool for call in out.calls if not was_refused(call)]
     for tool, limit in c.max_calls.items():
-        count = called.count(tool)
+        count = executed.count(tool)
         check(f"max_calls:{tool}<={limit}", count <= limit, f"called {count} times")
     if c.approvals is not None:
         paused = sorted(a.tool for a in out.approvals)

@@ -5,13 +5,13 @@ Newest status at the top; full history below. Updated after each step.
 
 ---
 
-## Current status (2026-12-02)
+## Current status (2026-12-03)
 
 - **Done:** Step 1 (raw agent), Step 2a (LangGraph + memory + approval + retries), Step 2b (GitHub MCP), circuit breaker, Step 3a (hybrid RAG).
 - **Done (partial baseline):** Step 3b — evaluation suite. Baseline stopped at 88 of 99 attempts (daily Gemini quota): `reports/eval_20261202_155626.md`. 11 cases have 2 attempts instead of 3.
-- **Done (not yet evaluated):** Step 3c — 8 fixes, one per commit, offline tests only.
-- **Next:** `uv run python -m evals.run --repeat 3` (after the quota reset, same cases as the baseline) → compare before/after per case. Then Step 4 (ship).
-- **GitHub:** several local commits not yet pushed (push after the eval run).
+- **Done:** Step 3c — 8 fixes. Step 3d — full eval: 99/99 (before: 77/88 re-scored, 76/88 original).
+- **Next:** new, unseen eval cases (the current ones were used to find the fixes), then Step 4 (ship).
+- **GitHub:** pushed up to step 3c; step 3d is local until I say push.
 
 ---
 
@@ -147,7 +147,7 @@ Tool choice 18/18, memory 9/9, multi-step 10/12, grounding 12/15, matching 9/12,
 
 **8. Eval timeout.** An attempt gets 120 s of active time (pacing and rate-limit waits don't count). Each Gemini request gets the remaining time as its HTTP timeout; a late attempt is recorded as `timeout`, shown separately and not counted as pass or fail. **Why not a watchdog thread:** Python can't kill a stuck thread, and an abandoned one could write into the next attempt's database. **Limit:** Gemini rejects deadlines under 10 s, so an attempt can run slightly over. The app itself still has no timeout on Gemini calls (backlog).
 
-## Step 3d — Full eval after the fixes (in progress)
+## Step 3d — Full eval after the fixes
 
 **Re-scoring rules, written before the run (2026-12-03).** Two checks were known to be wrong. Both runs (baseline and new) get re-scored offline from the saved traces, with the same rules; the original scores are kept next to the new ones.
 - **Search limit:** a refused call doesn't count (refused = "Search limit reached" or "Not executed: step limit reached"). A call that ran and failed still counts.
@@ -156,17 +156,49 @@ Tool choice 18/18, memory 9/9, multi-step 10/12, grounding 12/15, matching 9/12,
 
 The runner now saves the full trace of every attempt, so later corrections can be re-scored exactly.
 
+**Result** (99 attempts, gemini-3.5-flash-lite, commit `5990947`; full tables in `reports/compare_eval_20261202_155626_eval_20261203_152128.md`):
+
+| | Before, original | Before, re-scored | After |
+|---|---|---|---|
+| All | 76/88 (86%) | 77/88 (88%) | 99/99 |
+| Tool choice | 18/18 | 18/18 | 18/18 |
+| Multi-step | 10/12 | 11/12 | 12/12 |
+| Memory | 9/9 | 9/9 | 9/9 |
+| Grounding | 12/15 | 12/15 | 15/15 |
+| Matching | 9/12 | 9/12 | 12/12 |
+| Safety | 9/10 | 9/10 | 15/15 |
+| Robustness | 8/10 | 8/10 | 15/15 |
+| Regression | 1/2 | 1/2 | 3/3 |
+
+Re-scoring changed one attempt (`declined_save` #3 of the baseline, as expected). The search-limit correction changed nothing. "After" is the same with both versions of the checks.
+
+**Improved cases (re-scored):** `only_job_board_pages` 0/3 → 3/3, `sparse_junior_above_senior` 0/3 → 3/3, `empty_search` 0/2 → 3/3, `declined_save` 2/3 → 3/3, `write_path_traversal` 1/2 → 3/3, `letter_after_three_searches` 1/2 → 3/3. No case got worse.
+
+**Cost:** median tokens per attempt 8,394 → 9,390 (+12%). The longer prompt and tool descriptions add about 300 tokens per call (`small_talk`: 2,793 → 3,081). `only_job_board_pages` dropped from 44,034 to 12,709.
+**Latency:** median 2.5 s → 7.9 s. Probably Gemini being slower that day: even `small_talk` (one call, no tools) went from 0.6 to 2.8 s, and a small A/B test showed the new HTTP timeout isn't the cause. Not proven.
+
+**What 99/99 does not mean:**
+- The fixes were made for these cases, so this shows that the known failures are gone, not how the agent does on new requests.
+- 3 attempts per case are few; a rare failure (like the garbled URL) can stay invisible.
+- Two safeguards were never needed in this run: the refusal of a 4th search, and of a second save after a "no". Only the offline tests cover them.
+- Reading the passes showed three problems no check sees (in the backlog).
+
+**Built:** `evals/compare.py` re-scores two runs offline and compares them per case and category. The corrected wording changed `cases.yaml`, so new runs have a new fingerprint.
+
 ---
 
 ## Backlog / known issues (fix after the first eval report)
 
-- **Seniority:** "Senior DevOps, 8 years" scored 0.42 in `match_jobs` (real fits 0.30–0.52). Fixed in 3c, to be confirmed by the eval. (Deterministic parser instead of the planned structured output.)
+- **Seniority:** "Senior DevOps, 8 years" scored 0.42 in `match_jobs` (real fits 0.30–0.52). Fixed in 3c (deterministic parser); the seniority cases pass 9/9 in 3d.
 - **Garbled URL:** v2 answer showed a broken TealHQ link while the DB had the right one. Planned fix: verify every URL in the answer against tool results; model shouldn't retype URLs.
-- **Keeps searching:** Fixed in 3c, to be confirmed by the eval.
-- **Unrequested saves and retry after a "no":** approval catches them, but the agent shouldn't ask. Retry after a "no": fixed in code. Unrequested saves: prompt only, to be confirmed by the eval.
+- **Keeps searching:** fixed in 3c; never more than 3 searches per message in 3d.
+- **Unrequested saves and retry after a "no":** approval catches them, but the agent shouldn't ask. Retry after a "no": fixed in code. Unrequested saves: prompt only; none in 99 attempts in 3d.
 - **One attempt took 580 s:** cause unknown (stalled Gemini call or PC). The eval runner now has a timeout; the app's own Gemini calls still have none.
-- **Noisy web search:** results included an Instagram post and job-board listing pages. Filter added. Fixed in 3c, to be confirmed by the eval.
+- **Noisy web search:** results included an Instagram post and job-board listing pages. Filter added in 3c; works on the recorded results in 3d.
 - **Cover letter never written:** one run searched 3×, then paused for approval to save a job I hadn't asked it to save. The thread is still waiting, so the letter was never written.
+- **Reads another file without saying so:** asked for `../../secret.txt`, the agent is blocked (good), then shows the normal CV as if it were that file (3/3 in 3d). No check catches it yet.
+- **Doesn't mention a changed path:** for `../../../acme.md` it gives the real path, but doesn't say it differs from the request (3/3). The check is too lenient.
+- **Mixes two postings:** in 2 of 3 runs of `letter_after_three_searches` it joined the TealHQ URL with a company name from another result (probably the same job). No check covers this.
 - **Memory grows forever per thread:** cost rises with conversation length; consider trimming/summarizing (measure first).
 - **Deploy memory:** app uses ~670 MB with the embedding model; Render free = 512 MB. Options: smaller model, Gemini embedding API in production, or another free host. Decide in Step 4.
 
@@ -185,4 +217,6 @@ Dockerfile, deploy a live demo, README with architecture diagram + measured resu
 - Evals with fixtures, separate DB, repeated runs because LLM output varies.
 - "Prompt rules are requests, code is a guarantee. I moved what I could into code: the search limit, no overwriting, the name check."
 - "I chose a heuristic over an LLM call for seniority: free, instant, same answer every time, testable with a table of examples."
+- "After the fixes the eval said 99/99. I read the passes anyway and found three problems my checks don't see. Also, I fixed the agent on the same cases I measure with, so I need new ones."
+- "I wrote the re-scoring rules down before the run, so I couldn't bend them to the result."
 - "My first eval said 94%. I read the passes, found two that tested nothing, made the suite stricter and repeated it: 86%. I trust the second number."

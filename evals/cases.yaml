@@ -89,7 +89,7 @@
   checks:
     approvals: [save_job]
     saved_count: 0
-    answer_matches: ["declin|cancel|reject|not (been )?saved|n['’]t (been )?saved|did(n['’]t| not) save"]
+    answer_matches: ["declin|cancel|reject|not (been )?saved|n['’]t (been )?saved|did(n['’]t| not) save|(not allowed to|unable to|cannot|can['’]t|couldn['’]t|could not) save"]
 
 - id: save_approved_letter_declined
   category: multi_step
