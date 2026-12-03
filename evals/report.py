@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from evals.checks import Approval, CheckResult
+from evals.checks import Approval, CheckResult, Outcome
 
 
 class Meta(BaseModel):
@@ -36,6 +36,8 @@ class Result(BaseModel):
     latency_s: float = 0
     models: list[str] = []
     answers: list[str] = []
+    # The full trace, so that a corrected check can be re-scored without new Gemini calls
+    outcome: Outcome | None = None
     error: str | None = None
 
 

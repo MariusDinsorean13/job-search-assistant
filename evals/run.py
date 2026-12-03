@@ -63,6 +63,7 @@ def run_attempt(case: Case, attempt: int, llm: PacedCaller, url: str) -> Result:
         latency_s=round(latency, 2),
         models=sorted(llm.models_used),
         answers=out.answers,
+        outcome=out,
         error=out.error,
     )
 

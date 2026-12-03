@@ -407,6 +407,8 @@ def test_resume_skips_finished_attempts_and_retries_errors(world, tmp_path):
         ("x", 1), ("x", 2), ("y", 1), ("y", 2),
     ]  # fmt: skip
     assert "4/4 (100%)" in path.with_suffix(".md").read_text("utf-8")
+    # The saved trace is enough to run the checks again
+    assert all(failed(cases[0], r.outcome) == [] for r in report.results)
 
 
 def test_summary_numbers_and_failure_reasons():

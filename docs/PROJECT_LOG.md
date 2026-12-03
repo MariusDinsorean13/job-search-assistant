@@ -147,6 +147,15 @@ Tool choice 18/18, memory 9/9, multi-step 10/12, grounding 12/15, matching 9/12,
 
 **8. Eval timeout.** An attempt gets 120 s of active time (pacing and rate-limit waits don't count). Each Gemini request gets the remaining time as its HTTP timeout; a late attempt is recorded as `timeout`, shown separately and not counted as pass or fail. **Why not a watchdog thread:** Python can't kill a stuck thread, and an abandoned one could write into the next attempt's database. **Limit:** Gemini rejects deadlines under 10 s, so an attempt can run slightly over. The app itself still has no timeout on Gemini calls (backlog).
 
+## Step 3d — Full eval after the fixes (in progress)
+
+**Re-scoring rules, written before the run (2026-12-03).** Two checks were known to be wrong. Both runs (baseline and new) get re-scored offline from the saved traces, with the same rules; the original scores are kept next to the new ones.
+- **Search limit:** a refused call doesn't count (refused = "Search limit reached" or "Not executed: step limit reached"). A call that ran and failed still counts.
+- **`declined_save` wording:** "not allowed to / unable to / cannot / can't / couldn't save" also counts as saying that nothing was saved.
+- Nothing else changes after seeing the results.
+
+The runner now saves the full trace of every attempt, so later corrections can be re-scored exactly.
+
 ---
 
 ## Backlog / known issues (fix after the first eval report)
