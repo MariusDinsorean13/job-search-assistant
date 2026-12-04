@@ -84,6 +84,15 @@ def _missing(report: Report) -> str | None:
     return text
 
 
+def _new_requirements() -> set[str]:
+    from evals.cases import load_cases  # here, to keep this module importable on its own
+
+    return {c.id for c in load_cases() if c.new_requirement}
+
+
+NEW_REQUIREMENTS = _new_requirements()
+
+
 def summary(report: Report) -> str:
     meta = report.meta
     judged = [r for r in report.results if r.status in ("pass", "fail")]
@@ -133,7 +142,8 @@ def summary(report: Report) -> str:
     ]
     by_case = {i: [r for r in judged if r.case_id == i] for i in {r.case_id: 0 for r in judged}}
     for case_id, results in by_case.items():
-        lines.append(f"| {case_id} | {results[0].category} | {_rate(results)} |")
+        label = " (new requirement)" if case_id in NEW_REQUIREMENTS else ""
+        lines.append(f"| {case_id}{label} | {results[0].category} | {_rate(results)} |")
 
     lines += ["", "## Failures", ""]
     failed = {i: [r for r in rs if r.status == "fail"] for i, rs in by_case.items()}

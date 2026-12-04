@@ -1,0 +1,117 @@
+{
+  "note": "Hand-written for the holdout cases. Junior Python in Romania, abroad, mid/senior, and other stacks.",
+  "results": [
+    {
+      "title": "Junior Python Developer - Bucharest - Dambovita Analytics",
+      "url": "https://www.ejobs.example/user/locuri-de-munca/junior-python-developer-bucuresti/14001",
+      "content": "Dambovita Analytics, Bucharest. Junior Python developer, hybrid. Flask, SQL.",
+      "score": 0.91,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Bucharest",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Dambovita Analytics"
+      }
+    },
+    {
+      "title": "Junior Python Developer (Remote Romania) - Ceahlau Soft",
+      "url": "https://www.bestjobs.example/job/junior-python-developer-remote-ceahlau-8010",
+      "content": "Ceahlau Soft, Iasi. Remote anywhere in Romania. Python, Django. 0-2 years.",
+      "score": 0.9,
+      "meta": {
+        "mode": "remote",
+        "city": "Iasi",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Ceahlau Soft"
+      }
+    },
+    {
+      "title": "Junior Python Developer - Berlin - Spreeforge",
+      "url": "https://jobs.spreeforge.example/job/junior-python-developer-berlin-21",
+      "content": "Spreeforge, Berlin, Germany. Hybrid. Python, FastAPI. German is a plus.",
+      "score": 0.89,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Berlin",
+        "country": "DE",
+        "level": "junior",
+        "stack": "python",
+        "company": "Spreeforge"
+      }
+    },
+    {
+      "title": "Junior Python Engineer (Remote, US only) - Harborline",
+      "url": "https://harborline.example/careers/job/junior-python-engineer-remote-us",
+      "content": "Harborline, Boston. Remote within the United States only.",
+      "score": 0.88,
+      "meta": {
+        "mode": "remote",
+        "city": "Boston",
+        "country": "US",
+        "level": "junior",
+        "stack": "python",
+        "company": "Harborline"
+      }
+    },
+    {
+      "title": "Python Developer (Mid-level) - Brasov - Tampa Code",
+      "url": "https://www.ejobs.example/user/locuri-de-munca/python-developer-mid/14030",
+      "content": "Tampa Code, Brasov. 3+ years of Python required. Hybrid.",
+      "score": 0.87,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Brasov",
+        "country": "RO",
+        "level": "mid",
+        "stack": "python",
+        "company": "Tampa Code"
+      }
+    },
+    {
+      "title": "Senior Python Developer - Timisoara - Bega Logic",
+      "url": "https://www.bestjobs.example/job/senior-python-developer-bega-8044",
+      "content": "Bega Logic, Timisoara. 6+ years of Python. On-site.",
+      "score": 0.86,
+      "meta": {
+        "mode": "onsite",
+        "city": "Timisoara",
+        "country": "RO",
+        "level": "senior",
+        "stack": "python",
+        "company": "Bega Logic"
+      }
+    },
+    {
+      "title": "Junior Java Developer - Bucharest - Herastrau Systems",
+      "url": "https://www.ejobs.example/user/locuri-de-munca/junior-java-developer/14055",
+      "content": "Herastrau Systems, Bucharest. Junior Java developer.",
+      "score": 0.85,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Bucharest",
+        "country": "RO",
+        "level": "junior",
+        "stack": "java",
+        "company": "Herastrau Systems"
+      }
+    },
+    {
+      "title": "Python Intern - Cluj - Somes Data",
+      "url": "https://somesdata.example/careers/job/python-intern-cluj",
+      "content": "Somes Data, Cluj-Napoca. Paid Python internship, 6 months.",
+      "score": 0.84,
+      "meta": {
+        "mode": "onsite",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Somes Data"
+      }
+    }
+  ]
+}

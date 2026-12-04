@@ -1,0 +1,117 @@
+{
+  "note": "Hand-written for the holdout cases. Remote and hybrid Java roles around Cluj, junior and senior, plus a Python one.",
+  "results": [
+    {
+      "title": "Junior Java Developer (Remote) - Feleac Software",
+      "url": "https://www.bestjobs.example/job/junior-java-developer-remote-feleac-6101",
+      "content": "Feleac Software, Cluj-Napoca. 100% remote within Romania. Java 17, Spring Boot. 0-1 years, students welcome.",
+      "score": 0.92,
+      "meta": {
+        "mode": "remote",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "java",
+        "company": "Feleac Software"
+      }
+    },
+    {
+      "title": "Java Developer Intern - Remote - Turda Tech",
+      "url": "https://turdatech.example/careers/job/java-intern-remote-12",
+      "content": "Turda Tech, Cluj county. Remote internship, 6 months, Java and SQL.",
+      "score": 0.9,
+      "meta": {
+        "mode": "remote",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "java",
+        "company": "Turda Tech"
+      }
+    },
+    {
+      "title": "Junior Backend Developer (Java, Hybrid Cluj) - Napoca Systems",
+      "url": "https://www.ejobs.example/user/locuri-de-munca/junior-backend-java-hybrid/12030",
+      "content": "Napoca Systems, Cluj-Napoca. Hybrid: 3 office days. Java, Hibernate. Junior level.",
+      "score": 0.89,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "java",
+        "company": "Napoca Systems"
+      }
+    },
+    {
+      "title": "Senior Java Engineer (Remote) - Apuseni Cloud",
+      "url": "https://www.bestjobs.example/job/senior-java-engineer-remote-apuseni-6150",
+      "content": "Apuseni Cloud, Cluj-Napoca. Fully remote. 7+ years of Java, team lead experience.",
+      "score": 0.88,
+      "meta": {
+        "mode": "remote",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "senior",
+        "stack": "java",
+        "company": "Apuseni Cloud"
+      }
+    },
+    {
+      "title": "Entry-level Java Developer - Remote Romania - Someș Bit",
+      "url": "https://somesbit.example/job/entry-level-java-remote-4",
+      "content": "Someș Bit, based in Cluj. Fully remote anywhere in Romania. Java, REST APIs. No experience required.",
+      "score": 0.87,
+      "meta": {
+        "mode": "remote",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "java",
+        "company": "Someș Bit"
+      }
+    },
+    {
+      "title": "Junior Python Developer (Remote) - Gilau Data",
+      "url": "https://www.ejobs.example/user/locuri-de-munca/junior-python-remote/12044",
+      "content": "Gilau Data, Cluj-Napoca. Remote. Python, pandas.",
+      "score": 0.86,
+      "meta": {
+        "mode": "remote",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Gilau Data"
+      }
+    },
+    {
+      "title": "Junior Java Developer (On-site) - Floresti Auto",
+      "url": "https://floresti-auto.example/careers/job/junior-java-onsite-2",
+      "content": "Floresti Auto, Cluj-Napoca. On-site at the plant. Java, embedded tooling.",
+      "score": 0.85,
+      "meta": {
+        "mode": "onsite",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "java",
+        "company": "Floresti Auto"
+      }
+    },
+    {
+      "title": "Junior Java Developer (Remote) - Dej Labs",
+      "url": "https://www.bestjobs.example/job/junior-java-developer-remote-dej-6177",
+      "content": "Dej Labs, Cluj county. Remote-first. Java, Spring, Git. 0-2 years.",
+      "score": 0.84,
+      "meta": {
+        "mode": "remote",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "java",
+        "company": "Dej Labs"
+      }
+    }
+  ]
+}

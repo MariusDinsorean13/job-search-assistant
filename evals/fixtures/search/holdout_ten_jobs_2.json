@@ -1,0 +1,103 @@
+{
+  "note": "Hand-written for the holdout cases. Junior software postings 9-15.",
+  "results": [
+    {
+      "title": "Junior Software Developer (TypeScript) - Bistrita Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-bistrita-9009",
+      "content": "Bistrita Software, Bistrita. Remote junior role. TypeScript, Angular. 0-2 years of experience.",
+      "score": 0.84,
+      "meta": {
+        "mode": "remote",
+        "city": "Bistrita",
+        "country": "RO",
+        "level": "junior",
+        "stack": "typescript",
+        "company": "Bistrita Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (Python) - Ialomita Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-ialomita-9010",
+      "content": "Ialomita Software, Bucharest. Hybrid junior role. Python, Flask, SQL. 0-2 years of experience.",
+      "score": 0.83,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Bucharest",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Ialomita Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (Java) - Buzau Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-buzau-9011",
+      "content": "Buzau Software, Buzau. Remote junior role. Java, Spring, SQL. 0-2 years of experience.",
+      "score": 0.82,
+      "meta": {
+        "mode": "remote",
+        "city": "Buzau",
+        "country": "RO",
+        "level": "junior",
+        "stack": "java",
+        "company": "Buzau Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (Python) - Vedea Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-vedea-9012",
+      "content": "Vedea Software, Bucharest. Remote junior role. Python, Flask, SQL. 0-2 years of experience.",
+      "score": 0.81,
+      "meta": {
+        "mode": "remote",
+        "city": "Bucharest",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Vedea Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (Python) - Arieș Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-aries-9013",
+      "content": "Arieș Software, Cluj-Napoca. Hybrid junior role. Python, Flask, SQL. 0-2 years of experience.",
+      "score": 0.8,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Arieș Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (JavaScript) - Cerna Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-cerna-9014",
+      "content": "Cerna Software, Timisoara. Remote junior role. JavaScript, React. 0-2 years of experience.",
+      "score": 0.79,
+      "meta": {
+        "mode": "remote",
+        "city": "Timisoara",
+        "country": "RO",
+        "level": "junior",
+        "stack": "javascript",
+        "company": "Cerna Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (Python) - Dambovita Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-dambovita-9015",
+      "content": "Dambovita Software, Targoviste. Onsite junior role. Python, Flask, SQL. 0-2 years of experience.",
+      "score": 0.78,
+      "meta": {
+        "mode": "onsite",
+        "city": "Targoviste",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Dambovita Software"
+      }
+    }
+  ]
+}

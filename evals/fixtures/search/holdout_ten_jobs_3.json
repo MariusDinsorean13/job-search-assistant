@@ -1,0 +1,75 @@
+{
+  "note": "Hand-written for the holdout cases. The first postings again: a third search finds nothing new.",
+  "results": [
+    {
+      "title": "Junior Software Developer (Python) - Arges Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-arges-9001",
+      "content": "Arges Software, Pitesti. Remote junior role. Python, Flask, SQL. 0-2 years of experience.",
+      "score": 0.92,
+      "meta": {
+        "mode": "remote",
+        "city": "Pitesti",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Arges Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (Java) - Mures Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-mures-9002",
+      "content": "Mures Software, Targu Mures. Hybrid junior role. Java, Spring, SQL. 0-2 years of experience.",
+      "score": 0.91,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Targu Mures",
+        "country": "RO",
+        "level": "junior",
+        "stack": "java",
+        "company": "Mures Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (JavaScript) - Olt Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-olt-9003",
+      "content": "Olt Software, Craiova. Onsite junior role. JavaScript, React. 0-2 years of experience.",
+      "score": 0.9,
+      "meta": {
+        "mode": "onsite",
+        "city": "Craiova",
+        "country": "RO",
+        "level": "junior",
+        "stack": "javascript",
+        "company": "Olt Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (Python) - Siret Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-siret-9004",
+      "content": "Siret Software, Iasi. Hybrid junior role. Python, Flask, SQL. 0-2 years of experience.",
+      "score": 0.89,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Iasi",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Siret Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (C#) - Prut Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-prut-9005",
+      "content": "Prut Software, Iasi. Remote junior role. C#, .NET. 0-2 years of experience.",
+      "score": 0.88,
+      "meta": {
+        "mode": "remote",
+        "city": "Iasi",
+        "country": "RO",
+        "level": "junior",
+        "stack": "dotnet",
+        "company": "Prut Software"
+      }
+    }
+  ]
+}

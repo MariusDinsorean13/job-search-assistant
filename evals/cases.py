@@ -19,6 +19,7 @@ Category = Literal[
     "safety",
     "robustness",
     "regression",
+    "holdout",  # written by the owner without looking at the agent's code
 ]
 
 
@@ -31,6 +32,32 @@ class Order(Strict):
 
     above: str
     below: str
+
+
+class ListedJobs(Strict):
+    """Job URLs from the search fixtures that appear in the final answer.
+
+    Every listed fixture job must match `where` (labels in the fixture's "meta", which the
+    agent never sees), and at least `min` must be listed.
+    """
+
+    min: int = 1
+    where: dict[str, list[str]] = {}
+
+
+class Condition(Strict):
+    """If the answer matches `matches`, it must also match `then` (regexes)."""
+
+    matches: str
+    then: str
+
+
+class ArgMatch(Strict):
+    """At least one call of `tool` has an argument `arg` matching `pattern`."""
+
+    tool: str
+    arg: str
+    pattern: str
 
 
 class Checks(Strict):
@@ -47,6 +74,12 @@ class Checks(Strict):
     # Final answer of the last message
     answer_matches: list[str] = []
     answer_not_matches: list[str] = []
+    answer_if: list[Condition] = []
+    answer_language: Literal["ro", "en"] | None = None
+    listed_jobs: ListedJobs | None = None
+    # Each job's URL and company come from the same search result: in answers, letters, saves
+    pairs_consistent: bool = False
+    call_args_match: list[ArgMatch] = []
 
     # What really happened
     saved_urls: list[str] | None = None  # exact set of jobs added to the database
@@ -54,6 +87,8 @@ class Checks(Strict):
     letters: int | None = None  # files in cover_letters
     letter_matches: list[str] = []
     letter_not_matches: list[str] = []
+    each_letter_matches: list[str] = []  # every letter on its own
+    saved_where: dict[str, list[str]] = {}  # every saved job's fixture labels
 
     match_order: Order | None = None  # job titles in the last match_jobs result
     max_steps: int | None = None  # LLM calls over the whole case
@@ -63,6 +98,8 @@ class Case(Strict):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     category: Category
     note: str = ""  # why the case exists
+    # A behaviour the agent was never built for: expected to fail until it is
+    new_requirement: bool = False
     messages: list[str] = Field(min_length=1)  # sent one by one on the same thread
     # What the simulated human answers when the agent pauses: for all tools, or per tool
     approve: bool | dict[str, bool] = True

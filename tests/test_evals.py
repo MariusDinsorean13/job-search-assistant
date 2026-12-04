@@ -31,7 +31,7 @@ from tests.fakes import FakeGemini, call, text
 def test_all_cases_are_valid_and_use_existing_tools_and_fixtures():
     cases = load_cases()
     assert len(cases) >= 28
-    assert len({c.category for c in cases}) == 8
+    assert len({c.category for c in cases}) == 9
     for case in cases:
         tools = build_tools(case)  # fails if a search fixture is missing
         c = case.checks

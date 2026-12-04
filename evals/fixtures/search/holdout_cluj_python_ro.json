@@ -1,0 +1,61 @@
+{
+  "note": "Hand-written for the holdout cases. Romanian postings, Python, Cluj, mostly junior.",
+  "results": [
+    {
+      "title": "Programator Python Junior - Cluj-Napoca - Arieș Soft",
+      "url": "https://www.ejobs.example/user/locuri-de-munca/programator-python-junior/13001",
+      "content": "Arieș Soft caută un programator Python la început de carieră. Cluj-Napoca, hibrid. Django, SQL.",
+      "score": 0.9,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Arieș Soft"
+      }
+    },
+    {
+      "title": "Dezvoltator Python (începător) - Vlădeasa Data",
+      "url": "https://www.bestjobs.example/job/dezvoltator-python-incepator-vladeasa-7002",
+      "content": "Vlădeasa Data, Cluj-Napoca. Poziție de început, remote sau la birou. Python, pandas, PostgreSQL.",
+      "score": 0.88,
+      "meta": {
+        "mode": "remote",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Vlădeasa Data"
+      }
+    },
+    {
+      "title": "Stagiar Python - Cluj - Băișoara Tech",
+      "url": "https://baisoaratech.example/cariere/job/stagiar-python-5",
+      "content": "Băișoara Tech oferă un stagiu plătit de 6 luni în Cluj-Napoca. Python, FastAPI.",
+      "score": 0.86,
+      "meta": {
+        "mode": "onsite",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Băișoara Tech"
+      }
+    },
+    {
+      "title": "Senior Python Engineer - Cluj - Vitan Systems",
+      "url": "https://www.ejobs.example/user/locuri-de-munca/senior-python-engineer/13040",
+      "content": "Vitan Systems, Cluj-Napoca. Minim 6 ani experiență cu Python.",
+      "score": 0.84,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "senior",
+        "stack": "python",
+        "company": "Vitan Systems"
+      }
+    }
+  ]
+}

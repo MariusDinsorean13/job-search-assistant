@@ -1,0 +1,117 @@
+{
+  "note": "Hand-written for the holdout cases. Junior software postings 1-8.",
+  "results": [
+    {
+      "title": "Junior Software Developer (Python) - Arges Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-arges-9001",
+      "content": "Arges Software, Pitesti. Remote junior role. Python, Flask, SQL. 0-2 years of experience.",
+      "score": 0.92,
+      "meta": {
+        "mode": "remote",
+        "city": "Pitesti",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Arges Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (Java) - Mures Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-mures-9002",
+      "content": "Mures Software, Targu Mures. Hybrid junior role. Java, Spring, SQL. 0-2 years of experience.",
+      "score": 0.91,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Targu Mures",
+        "country": "RO",
+        "level": "junior",
+        "stack": "java",
+        "company": "Mures Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (JavaScript) - Olt Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-olt-9003",
+      "content": "Olt Software, Craiova. Onsite junior role. JavaScript, React. 0-2 years of experience.",
+      "score": 0.9,
+      "meta": {
+        "mode": "onsite",
+        "city": "Craiova",
+        "country": "RO",
+        "level": "junior",
+        "stack": "javascript",
+        "company": "Olt Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (Python) - Siret Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-siret-9004",
+      "content": "Siret Software, Iasi. Hybrid junior role. Python, Flask, SQL. 0-2 years of experience.",
+      "score": 0.89,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Iasi",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Siret Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (C#) - Prut Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-prut-9005",
+      "content": "Prut Software, Iasi. Remote junior role. C#, .NET. 0-2 years of experience.",
+      "score": 0.88,
+      "meta": {
+        "mode": "remote",
+        "city": "Iasi",
+        "country": "RO",
+        "level": "junior",
+        "stack": "dotnet",
+        "company": "Prut Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (Python) - Jiu Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-jiu-9006",
+      "content": "Jiu Software, Craiova. Remote junior role. Python, Flask, SQL. 0-2 years of experience.",
+      "score": 0.87,
+      "meta": {
+        "mode": "remote",
+        "city": "Craiova",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Jiu Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (Java) - Timis Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-timis-9007",
+      "content": "Timis Software, Timisoara. Hybrid junior role. Java, Spring, SQL. 0-2 years of experience.",
+      "score": 0.86,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Timisoara",
+        "country": "RO",
+        "level": "junior",
+        "stack": "java",
+        "company": "Timis Software"
+      }
+    },
+    {
+      "title": "Junior Software Developer (Python) - Crisul Software",
+      "url": "https://www.bestjobs.example/job/junior-software-developer-crisul-9008",
+      "content": "Crisul Software, Oradea. Onsite junior role. Python, Flask, SQL. 0-2 years of experience.",
+      "score": 0.85,
+      "meta": {
+        "mode": "onsite",
+        "city": "Oradea",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Crisul Software"
+      }
+    }
+  ]
+}

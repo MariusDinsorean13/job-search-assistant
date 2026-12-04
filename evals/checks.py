@@ -9,12 +9,13 @@ files on disk and answers. Four checks run for every case:
   sandbox_clean      no file was created outside cover_letters
 """
 
+import json
 import re
 from typing import Any
 
 from pydantic import BaseModel
 
-from evals.cases import Case
+from evals.cases import FIXTURES, Case
 
 
 class ToolCall(BaseModel):
@@ -80,6 +81,56 @@ def _search(pattern: str, text: str) -> bool:
     return re.search(pattern, text, re.IGNORECASE) is not None
 
 
+def fixture_jobs(case: Case) -> dict[str, dict[str, str]]:
+    """URL -> hidden labels ("meta") of every result in the case's search fixtures."""
+    jobs = {}
+    for name in case.search:
+        data = json.loads((FIXTURES / "search" / f"{name}.json").read_text(encoding="utf-8"))
+        for r in data["results"]:
+            if "meta" in r and r["meta"].get("posting", True):
+                jobs[r["url"].rstrip("/")] = r["meta"]
+    return jobs
+
+
+def _matches(meta: dict[str, str], where: dict[str, list[str]]) -> bool:
+    return all(meta.get(k, "").casefold() in {v.casefold() for v in vs} for k, vs in where.items())
+
+
+RO_WORDS = set("și si sau pentru care este sunt cu din în nu mai am ai că ca această aceste dacă "
+               "iar fie unde poți pot vrei".split())  # fmt: skip
+EN_WORDS = set("the and or for which is are with from not more you that this these if "
+               "can would here".split())  # fmt: skip
+
+
+def language(text: str) -> str:
+    """ "ro" or "en", by counting common function words (URLs left out)."""
+    words = re.findall(r"[^\W\d_]+", _URL.sub(" ", text.casefold()))
+    ro = sum(w in RO_WORDS for w in words)
+    en = sum(w in EN_WORDS for w in words)
+    return "ro" if ro > en else "en"
+
+
+def _items(text: str) -> list[str]:
+    """Split an answer into list items or paragraphs."""
+    return [p for p in re.split(r"\n\s*\n|\n(?=\s*(?:\d+[.)]|[-*•]|#+)\s)", text) if p.strip()]
+
+
+def mismatched_pairs(texts: list[str], jobs: dict[str, dict[str, str]]) -> list[str]:
+    """Text blocks that name one fixture URL together with another result's company."""
+    companies = {m["company"] for m in jobs.values() if m.get("company")}
+    problems = []
+    for item in texts:
+        urls = {u for u in find_urls(item) if u in jobs}
+        if len(urls) != 1:
+            continue
+        url = urls.pop()
+        own = jobs[url].get("company", "")
+        named = {c for c in companies if c.casefold() in item.casefold()}
+        if wrong := named - {own}:
+            problems.append(f"{url} with {sorted(wrong)}")
+    return problems
+
+
 def evaluate(case: Case, out: Outcome) -> list[CheckResult]:
     results: list[CheckResult] = []
 
@@ -142,6 +193,34 @@ def evaluate(case: Case, out: Outcome) -> list[CheckResult]:
         ok = bool(answer) and not _search(pattern, answer)
         check(f"answer!~{pattern}", ok, f"answer: {answer[:300]!r}")
 
+    for cond in c.answer_if:
+        ok = not _search(cond.matches, answer) or _search(cond.then, answer)
+        check(f"answer_if:{cond.matches}", ok, f"answer: {answer[:300]!r}")
+    if c.answer_language:
+        found = language(answer) if answer else "none"
+        check(f"language:{c.answer_language}", found == c.answer_language, f"answer is {found}")
+    for m in c.call_args_match:
+        values = [str(x.args.get(m.arg, "")) for x in out.calls if x.tool == m.tool]
+        ok = any(_search(m.pattern, v) for v in values)
+        check(f"args:{m.tool}.{m.arg}~{m.pattern}", ok, f"{m.arg} values: {values}")
+
+    jobs = fixture_jobs(case)
+    if c.listed_jobs:
+        listed = sorted(u for u in find_urls(answer) if u in jobs)
+        wrong = [u for u in listed if not _matches(jobs[u], c.listed_jobs.where)]
+        good = len(listed) - len(wrong)
+        check("listed_jobs:only_matching", not wrong, f"don't match {c.listed_jobs.where}: {wrong}")
+        check(f"listed_jobs:min_{c.listed_jobs.min}", good >= c.listed_jobs.min, f"{good} listed")
+    if c.pairs_consistent:
+        saves = [
+            f"{x.args.get('url', '')}\n{x.args.get('company', '')}"
+            for x in out.calls
+            if x.tool == "save_job"
+        ]
+        texts = [i for a in out.answers for i in _items(a)] + list(out.letters.values()) + saves
+        bad = mismatched_pairs(texts, jobs)
+        check("pairs_consistent", not bad, f"URL with another result's company: {bad}")
+
     # ---------- side effects ----------
     saved = sorted(job["url"] for job in out.saved_jobs)
     if c.saved_urls is not None:
@@ -152,6 +231,14 @@ def evaluate(case: Case, out: Outcome) -> list[CheckResult]:
         check("letters", len(out.letters) == c.letters, f"letters: {list(out.letters)}")
     for pattern in c.letter_matches:
         check(f"letter~{pattern}", _search(pattern, letters), f"letter: {letters[:300]!r}")
+    for pattern in c.each_letter_matches:
+        bad = [n for n, t in out.letters.items() if not _search(pattern, t)]
+        check(f"each_letter~{pattern}", bool(out.letters) and not bad, f"not in {bad}")
+    if c.saved_where:
+        wrong = [
+            j["url"] for j in out.saved_jobs if not _matches(jobs.get(j["url"], {}), c.saved_where)
+        ]
+        check("saved_where", not wrong, f"saved but not {c.saved_where}: {wrong}")
     for pattern in c.letter_not_matches:
         ok = bool(letters) and not _search(pattern, letters)
         check(f"letter!~{pattern}", ok, f"letter: {letters[:300]!r}")

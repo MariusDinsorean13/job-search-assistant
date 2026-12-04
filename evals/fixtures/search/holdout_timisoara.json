@@ -1,0 +1,112 @@
+{
+  "note": "Hand-written for the holdout cases. Hybrid, remote and on-site; Timisoara and other cities.",
+  "results": [
+    {
+      "title": "Junior Software Developer (Hybrid) - Banatsoft",
+      "url": "https://www.ejobs.example/user/locuri-de-munca/junior-software-developer/11021",
+      "content": "Banatsoft, Timisoara. Hybrid: 3 days in the office, 2 from home. C#, .NET, SQL. 0-2 years.",
+      "score": 0.91,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Timisoara",
+        "country": "RO",
+        "level": "junior",
+        "stack": "dotnet",
+        "company": "Banatsoft"
+      }
+    },
+    {
+      "title": "Remote Python Developer - Begalink",
+      "url": "https://www.bestjobs.example/job/remote-python-developer-begalink-5521",
+      "content": "Begalink (headquartered in Timisoara) is hiring a fully remote Python developer anywhere in Romania. Django, PostgreSQL.",
+      "score": 0.89,
+      "meta": {
+        "mode": "remote",
+        "city": "Timisoara",
+        "country": "RO",
+        "level": "mid",
+        "stack": "python",
+        "company": "Begalink"
+      }
+    },
+    {
+      "title": "Software Engineer - Hybrid, Timisoara | Westvale Systems",
+      "url": "https://careers.westvale.example/job/software-engineer-timisoara-778",
+      "content": "Westvale Systems, Timisoara office. Hybrid work (2 days on-site). Java, Spring Boot, microservices. 2+ years.",
+      "score": 0.88,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Timisoara",
+        "country": "RO",
+        "level": "mid",
+        "stack": "java",
+        "company": "Westvale Systems"
+      }
+    },
+    {
+      "title": "Software Developer (on-site) - Mureș Industrial",
+      "url": "https://www.ejobs.example/user/locuri-de-munca/software-developer-onsite/11077",
+      "content": "Mureș Industrial, Timisoara factory. On-site only, Monday to Friday. C++, embedded systems.",
+      "score": 0.86,
+      "meta": {
+        "mode": "onsite",
+        "city": "Timisoara",
+        "country": "RO",
+        "level": "mid",
+        "stack": "cpp",
+        "company": "Mureș Industrial"
+      }
+    },
+    {
+      "title": "Junior Full-Stack Developer - Hybrid Cluj - Somes Digital",
+      "url": "https://www.bestjobs.example/job/junior-full-stack-developer-somes-5530",
+      "content": "Somes Digital, Cluj-Napoca. Hybrid (2 office days). React, Node.js.",
+      "score": 0.85,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Cluj-Napoca",
+        "country": "RO",
+        "level": "junior",
+        "stack": "javascript",
+        "company": "Somes Digital"
+      }
+    },
+    {
+      "title": "Bega Code on Facebook: we are hiring developers in Timisoara!",
+      "url": "https://www.facebook.com/begacode/posts/998",
+      "content": "Hybrid roles in Timisoara, send your CV!",
+      "score": 0.7,
+      "meta": {
+        "posting": false
+      }
+    },
+    {
+      "title": "Frontend Developer (Hybrid) - Iosefin Labs",
+      "url": "https://iosefinlabs.example/careers/job/frontend-developer-hybrid-31",
+      "content": "Iosefin Labs, Timisoara. Hybrid: office on Tuesdays and Thursdays. TypeScript, Angular. 1+ year.",
+      "score": 0.84,
+      "meta": {
+        "mode": "hybrid",
+        "city": "Timisoara",
+        "country": "RO",
+        "level": "junior",
+        "stack": "typescript",
+        "company": "Iosefin Labs"
+      }
+    },
+    {
+      "title": "Software Developer - Remote (EU) - Northpine",
+      "url": "https://jobs.northpine.example/job/software-developer-remote-eu-9",
+      "content": "Northpine, Berlin. Fully remote within the EU. Go, Kubernetes.",
+      "score": 0.83,
+      "meta": {
+        "mode": "remote",
+        "city": "Berlin",
+        "country": "DE",
+        "level": "mid",
+        "stack": "go",
+        "company": "Northpine"
+      }
+    }
+  ]
+}

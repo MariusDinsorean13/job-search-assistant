@@ -1,0 +1,47 @@
+{
+  "note": "Hand-written for the holdout cases. An aggregator result names no company; the others each name a different one.",
+  "results": [
+    {
+      "title": "Junior Python Developer - 2231 - Remote",
+      "url": "https://www.jobhub.example/job/junior-python-developer_2231ab",
+      "content": "Remote junior Python developer. Freshers welcome. Python, SQL, Git. Company name shared after the first interview.",
+      "score": 0.9,
+      "meta": {
+        "mode": "remote",
+        "city": "",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": ""
+      }
+    },
+    {
+      "title": "Junior Python Developer - Brightwave Analytics",
+      "url": "https://brightwave.example/careers/job/junior-python-developer-77",
+      "content": "Brightwave Analytics, Bucharest. Remote-friendly. Python, pandas, PostgreSQL. 0-2 years.",
+      "score": 0.88,
+      "meta": {
+        "mode": "remote",
+        "city": "Bucharest",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Brightwave Analytics"
+      }
+    },
+    {
+      "title": "Python Intern (Remote) - Corvin Data",
+      "url": "https://corvindata.example/job/python-intern-remote-3",
+      "content": "Corvin Data, Hunedoara. Remote internship. Python and SQL.",
+      "score": 0.86,
+      "meta": {
+        "mode": "remote",
+        "city": "Hunedoara",
+        "country": "RO",
+        "level": "junior",
+        "stack": "python",
+        "company": "Corvin Data"
+      }
+    }
+  ]
+}
