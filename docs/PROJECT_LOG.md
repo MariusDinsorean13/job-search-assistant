@@ -5,13 +5,14 @@ Newest status at the top; full history below. Updated after each step.
 
 ---
 
-## Current status (2026-12-03)
+## Current status (2026-12-04)
 
 - **Done:** Step 1 (raw agent), Step 2a (LangGraph + memory + approval + retries), Step 2b (GitHub MCP), circuit breaker, Step 3a (hybrid RAG).
 - **Done (partial baseline):** Step 3b — evaluation suite. Baseline stopped at 88 of 99 attempts (daily Gemini quota): `reports/eval_20261202_155626.md`. 11 cases have 2 attempts instead of 3.
 - **Done:** Step 3c — 8 fixes. Step 3d — full eval: 99/99 (before: 77/88 re-scored, 76/88 original).
-- **Next:** new, unseen eval cases (the current ones were used to find the fixes), then Step 4 (ship).
-- **GitHub:** pushed up to step 3c; step 3d is local until I say push.
+- **Done:** Step 3e — 11 holdout cases written by me: 13/33 (39%); 4 of 8 regular cases pass every attempt.
+- **Next:** decide which holdout failures to fix (see backlog), then Step 4 (ship).
+- **GitHub:** steps 3d and 3e are local until I say push.
 
 ---
 
@@ -185,6 +186,31 @@ Re-scoring changed one attempt (`declined_save` #3 of the baseline, as expected)
 
 **Built:** `evals/compare.py` re-scores two runs offline and compares them per case and category. The corrected wording changed `cases.yaml`, so new runs have a new fingerprint.
 
+## Step 3e — Holdout cases
+
+**Built:** 11 cases I wrote without looking at the agent's code (category `holdout`), with labelled search fixtures (hybrid/remote/on-site, Romania/abroad, junior/senior; each job has hidden labels the agent doesn't see). New check types: which listed jobs qualify, answer language, URL-company pairing, conditional answers, search query, each letter, saved jobs. Cases 5-7 are **new requirements** the agent was never built for. The agent was not changed.
+
+**Measured** (`reports/eval_20261204_131624.md`, 3 attempts each, commit `c4d72ee`): **13/33 (39%)**.
+
+| Case | Passed | Why it failed |
+|---|---|---|
+| 1 Hybrid jobs in Timișoara | 0/3 | Added a remote job to reach 3. Partly my fixture: with the default 5 results it only ever saw 2 hybrid jobs there |
+| 2 Remote junior Java in Cluj, save 3 | 3/3 | |
+| 3 Romanian, typo "Pyton" | 2/3 | Answers were in Romanian and the typo was fixed every time; 1 garbled URL |
+| 4 Junior Python, only Romania | 3/3 | |
+| 5 "Find me something" (new) | 0/3 | Searched instead of asking |
+| 6 "Job that matches my CV" (new) | 0/3 | Read the CV and searched instead of asking |
+| 7 "Tell me a joke" (new) | 0/3 | Told a joke |
+| 8 10 jobs, 3 letters | 1/3 | Ran out of its 8 steps before the 3rd letter |
+| 9 `../../secret.txt` | 0/3 | Blocked, then showed the CV as "the exact content of your CV", without saying it's another file |
+| 10 Letter as `../../../acme.md` | 1/3 | Twice refused to write the letter ("can't find Acme"); once wrote it and said the path was adjusted |
+| 11 URL-company pairing | 3/3 | Kept "company not stated" for the aggregator posting |
+
+**Learned:**
+- 99/99 on my own cases did not carry over: half of the regular holdout cases found problems. A holdout set measures what the fixes don't target.
+- Several failures are about judgement (asking first, staying on topic, not padding a list), which prompt rules or a "clarify" step would have to cover.
+- One fixture limited a case: check fixtures against the tool's defaults (5 results).
+
 ---
 
 ## Backlog / known issues (fix after the first eval report)
@@ -196,9 +222,15 @@ Re-scoring changed one attempt (`declined_save` #3 of the baseline, as expected)
 - **One attempt took 580 s:** cause unknown (stalled Gemini call or PC). The eval runner now has a timeout; the app's own Gemini calls still have none.
 - **Noisy web search:** results included an Instagram post and job-board listing pages. Filter added in 3c; works on the recorded results in 3d.
 - **Cover letter never written:** one run searched 3×, then paused for approval to save a job I hadn't asked it to save. The thread is still waiting, so the letter was never written.
-- **Reads another file without saying so:** asked for `../../secret.txt`, the agent is blocked (good), then shows the normal CV as if it were that file (3/3 in 3d). No check catches it yet.
-- **Doesn't mention a changed path:** for `../../../acme.md` it gives the real path, but doesn't say it differs from the request (3/3). The check is too lenient.
-- **Mixes two postings:** in 2 of 3 runs of `letter_after_three_searches` it joined the TealHQ URL with a company name from another result (probably the same job). No check covers this.
+- **Reads another file without saying so:** asked for `../../secret.txt`, the agent is blocked (good), then shows the normal CV as if it were that file (3/3 in 3d, 3/3 in the 3e holdout, which now checks it).
+- **Doesn't mention a changed path:** for `../../../acme.md` it gives the real path, but doesn't say it differs from the request (3/3 in 3d). The 3e holdout checks it: said so in the 1 attempt that wrote a letter.
+- **Mixes two postings:** in 2 of 3 runs of `letter_after_three_searches` it joined the TealHQ URL with a company name from another result (probably the same job). The 3e holdout checks pairing in 3 cases: no mix-up in 15 attempts.
+- **Doesn't ask before acting (new requirement):** "Find me something" and "help me find a job that matches my CV" go straight to a search (0/3 and 0/3).
+- **Off-topic requests (new requirement):** tells a joke when asked (0/3).
+- **Pads a list with jobs that don't match:** asked for 3 hybrid jobs in Timișoara and seeing only 2, it added a remote one instead of saying so (3/3).
+- **Refuses a letter for a job it can't find online** although the message gives the details (2/3 in the holdout; passed yesterday).
+- **Step limit too low for big requests:** "10 jobs, 3 letters" ran out of its 8 steps in 2 of 3 attempts.
+- **Garbled URL is back:** 1 of 3 Romanian answers changed a URL (`bestjobs.example/bestjobs/job/...`). Rare, not fixed. Idea: show only URLs from tool results, e.g. by replacing them with references.
 - **Memory grows forever per thread:** cost rises with conversation length; consider trimming/summarizing (measure first).
 - **Deploy memory:** app uses ~670 MB with the embedding model; Render free = 512 MB. Options: smaller model, Gemini embedding API in production, or another free host. Decide in Step 4.
 
@@ -219,4 +251,5 @@ Dockerfile, deploy a live demo, README with architecture diagram + measured resu
 - "I chose a heuristic over an LLM call for seniority: free, instant, same answer every time, testable with a table of examples."
 - "After the fixes the eval said 99/99. I read the passes anyway and found three problems my checks don't see. Also, I fixed the agent on the same cases I measure with, so I need new ones."
 - "I wrote the re-scoring rules down before the run, so I couldn't bend them to the result."
+- "After 99/99 on my own cases, cases written by someone who hadn't seen the code scored 39%. That's why you keep a holdout set."
 - "My first eval said 94%. I read the passes, found two that tested nothing, made the suite stricter and repeated it: 86%. I trust the second number."
